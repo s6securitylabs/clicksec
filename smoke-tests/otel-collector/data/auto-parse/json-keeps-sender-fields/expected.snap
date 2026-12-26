@@ -1,0 +1,4 @@
+"real-host","{'action':'login','host.name':'real-host','user':'alice'}","{'host.name':'other-host','user':'mallory','action':'login'}"
+"real-host","{'host.ip':'192.0.2.9','host.name':'real-host'}","{'host':{'name':'other-host','ip':'192.0.2.9'}}"
+"real-host","{'action':'login','host.name':'real-host'}","{'host.name':'other-host','action':'login'}"
+"real-host","{'host.name':'only-in-text'}","{'host.name':'only-in-text'}"

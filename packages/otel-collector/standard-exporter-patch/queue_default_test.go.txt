@@ -1,0 +1,96 @@
+// Copyright The OpenTelemetry Authors
+// SPDX-License-Identifier: Apache-2.0
+// Modified by S6 Studios for ClickSec.
+
+package clickhouseexporter
+
+import (
+	"context"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/require"
+	"go.opentelemetry.io/collector/component/componenttest"
+	"go.opentelemetry.io/collector/confmap"
+	"go.opentelemetry.io/collector/exporter/exporterhelper"
+	"go.opentelemetry.io/collector/exporter/exportertest"
+	"go.opentelemetry.io/collector/pdata/plog"
+
+	"github.com/open-telemetry/opentelemetry-collector-contrib/exporter/clickhouseexporter/internal/metadata"
+)
+
+// queueDefaultConfig loads one exporter configuration as the Collector does,
+// on top of the default that install.go puts back.
+func queueDefaultConfig(t *testing.T, queue map[string]any) *Config {
+	t.Helper()
+	cfg := createDefaultConfig().(*Config)
+	settings := map[string]any{"endpoint": "tcp://127.0.0.1:9000"}
+	if queue != nil {
+		settings["sending_queue"] = queue
+	}
+	require.NoError(t, confmap.NewFromStringMap(settings).Unmarshal(cfg))
+	return cfg
+}
+
+// queueDefaultDelivery sends three requests with one record each through the
+// real queue and returns how many records each delivery held.
+func queueDefaultDelivery(t *testing.T, cfg *Config) []int {
+	t.Helper()
+	var mu sync.Mutex
+	var deliveries []int
+	records := func() (total int) {
+		mu.Lock()
+		defer mu.Unlock()
+		for _, count := range deliveries {
+			total += count
+		}
+		return total
+	}
+	logs, err := exporterhelper.NewLogs(t.Context(), exportertest.NewNopSettings(metadata.Type), cfg,
+		func(_ context.Context, ld plog.Logs) error {
+			mu.Lock()
+			defer mu.Unlock()
+			deliveries = append(deliveries, ld.LogRecordCount())
+			return nil
+		}, exporterhelper.WithQueue(cfg.QueueSettings))
+	require.NoError(t, err)
+	require.NoError(t, logs.Start(t.Context(), componenttest.NewNopHost()))
+	for range 3 {
+		ld := plog.NewLogs()
+		ld.ResourceLogs().AppendEmpty().ScopeLogs().AppendEmpty().LogRecords().AppendEmpty().Body().SetStr("record")
+		require.NoError(t, logs.ConsumeLogs(t.Context(), ld))
+	}
+	require.Eventually(t, func() bool { return records() == 3 }, 10*time.Second, 5*time.Millisecond)
+	require.NoError(t, logs.Shutdown(t.Context()))
+	return deliveries
+}
+
+func TestClickSecQueueBatchesOnlyWhenNamed(t *testing.T) {
+	// Queue settings that the app sent before 0.167.0. They name no batch
+	// option. An agent can still have them saved and must be able to start.
+	saved := map[string]map[string]any{
+		"destination": {"enabled": true, "sizer": "items", "queue_size": 1000, "num_consumers": 4, "block_on_overflow": false},
+		"no queue":    nil,
+	}
+	for name, queue := range saved {
+		t.Run("not named/"+name, func(t *testing.T) {
+			cfg := queueDefaultConfig(t, queue)
+			require.NoError(t, confmap.Validate(cfg))
+			require.False(t, cfg.QueueSettings.Get().Batch.HasValue())
+			require.Equal(t, []int{1, 1, 1}, queueDefaultDelivery(t, cfg))
+		})
+	}
+	t.Run("turned off", func(t *testing.T) {
+		cfg := queueDefaultConfig(t, map[string]any{"sizer": "items", "queue_size": 1000, "batch": map[string]any{"enabled": false}})
+		require.NoError(t, confmap.Validate(cfg))
+		require.False(t, cfg.QueueSettings.Get().Batch.HasValue())
+		require.Equal(t, []int{1, 1, 1}, queueDefaultDelivery(t, cfg))
+	})
+	t.Run("named", func(t *testing.T) {
+		cfg := queueDefaultConfig(t, map[string]any{"sizer": "items", "queue_size": 1000, "batch": map[string]any{"min_size": 3, "flush_timeout": "30s"}})
+		require.NoError(t, confmap.Validate(cfg))
+		require.Equal(t, int64(3), cfg.QueueSettings.Get().Batch.Get().MinSize)
+		require.Equal(t, []int{3}, queueDefaultDelivery(t, cfg))
+	})
+}

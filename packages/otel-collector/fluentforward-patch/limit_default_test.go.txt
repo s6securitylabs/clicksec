@@ -1,0 +1,57 @@
+// Copyright The OpenTelemetry Authors
+// SPDX-License-Identifier: Apache-2.0
+// Modified by S6 Studios for ClickSec.
+
+package fluentforwardreceiver
+
+import (
+	"fmt"
+	"net"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/require"
+	"go.opentelemetry.io/collector/component/componenttest"
+	"go.opentelemetry.io/collector/consumer/consumertest"
+	"go.opentelemetry.io/collector/receiver/receivertest"
+
+	"github.com/open-telemetry/opentelemetry-collector-contrib/receiver/fluentforwardreceiver/internal/metadata"
+)
+
+// Opens 150 connections, sends one record on each, and closes none of them.
+func TestClickSecTakesEveryConnectionByDefault(t *testing.T) {
+	const connections = 150
+	open := func(t *testing.T, cfg *Config) ([]net.Conn, *consumertest.LogsSink) {
+		cfg.ListenAddress = "127.0.0.1:0"
+		require.NoError(t, cfg.Validate())
+		sink := new(consumertest.LogsSink)
+		logs, err := newFluentReceiver(receivertest.NewNopSettings(metadata.Type), cfg, sink)
+		require.NoError(t, err)
+		require.NoError(t, logs.Start(t.Context(), componenttest.NewNopHost()))
+		t.Cleanup(func() { require.NoError(t, logs.Shutdown(t.Context())) })
+		conns := make([]net.Conn, connections)
+		for i := range conns {
+			conns[i], err = net.Dial("tcp", logs.(*fluentReceiver).listener.Addr().String())
+			require.NoError(t, err)
+			t.Cleanup(func() { _ = conns[i].Close() })
+			_, err = conns[i].Write(makeSampleEventWithChunk(fmt.Sprintf("chunk-%d", i)))
+			require.NoError(t, err)
+		}
+		return conns, sink
+	}
+
+	t.Run("our default", func(t *testing.T) {
+		_, sink := open(t, createDefaultConfig().(*Config))
+		require.Eventually(t, func() bool { return sink.LogRecordCount() == connections }, 10*time.Second, 10*time.Millisecond)
+	})
+	// What would happen without our change: the others wait for a free place.
+	t.Run("upstream default", func(t *testing.T) {
+		conns, sink := open(t, &Config{MaxConnections: defaultMaxConnections})
+		require.Eventually(t, func() bool { return sink.LogRecordCount() == defaultMaxConnections }, 10*time.Second, 10*time.Millisecond)
+		require.Never(t, func() bool { return sink.LogRecordCount() > defaultMaxConnections }, time.Second, 20*time.Millisecond)
+		for _, conn := range conns[:defaultMaxConnections] {
+			require.NoError(t, conn.Close())
+		}
+		require.Eventually(t, func() bool { return sink.LogRecordCount() == connections }, 10*time.Second, 10*time.Millisecond)
+	})
+}

@@ -1,0 +1,20 @@
+{
+  "name": "${CLICKSEC_LAKE_CONNECTOR}",
+  "config": {
+    "connector.class": "org.apache.iceberg.connect.IcebergSinkConnector",
+    "tasks.max": "1",
+    "topics": "${CLICKSEC_LAKE_TOPIC}",
+    "iceberg.tables": "${CLICKSEC_LAKE_NAMESPACE}.logs_v1",
+    "iceberg.tables.dynamic-enabled": "false",
+    "iceberg.tables.auto-create-enabled": "true",
+    "iceberg.tables.evolve-schema-enabled": "false",
+    "iceberg.tables.schema-force-optional": "true",
+    "iceberg.tables.default-partition-by": "team_token",
+    "iceberg.catalog.type": "rest",
+    "iceberg.catalog.uri": "http://lakekeeper:8181/catalog",
+    "iceberg.catalog.warehouse": "${CLICKSEC_LAKE_WAREHOUSE}",
+    "iceberg.catalog.header.X-Iceberg-Access-Delegation": "remote-signing",
+    "iceberg.catalog.s3.sse.type": "s3",
+    "iceberg.control.commit.interval-ms": "1000"
+  }
+}

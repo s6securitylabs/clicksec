@@ -1,0 +1,357 @@
+/* Keep in step with PHONE_WIDTH in useNavState.ts. */
+$phone: 700px;
+$item-height: 32px;
+$open-width: 232px;
+$strip-width: 56px;
+
+/* Layout */
+
+.nav {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  width: $open-width;
+  height: 100%;
+  overflow: hidden;
+  border-right: 1px solid var(--color-border);
+  background: var(--color-bg-sidenav);
+  transition: width 0.15s ease;
+}
+
+.navCollapsed {
+  width: $strip-width;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nav {
+    transition: none;
+  }
+}
+
+.header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  min-height: 52px;
+  padding: 0 8px 0 16px;
+}
+
+.logoLink {
+  display: flex;
+  align-items: center;
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.collapseButton {
+  margin-left: auto;
+}
+
+.navCollapsed .header {
+  flex-direction: column;
+  padding: 14px 0 8px;
+}
+
+.navCollapsed .collapseButton {
+  margin-left: 0;
+}
+
+.scrollContainer {
+  flex: 1;
+  min-height: 0;
+}
+
+.groups {
+  padding: 0 8px 8px;
+}
+
+.footer {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 1px;
+  padding: 8px;
+  border-top: 1px solid var(--color-border);
+}
+
+.onboardingSection {
+  padding: 8px;
+}
+
+.careers {
+  display: block;
+  padding: 4px 8px;
+  text-decoration: none;
+}
+
+/* Go to a page */
+
+.goTo {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  margin: 0 8px 4px;
+  padding: 0 8px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-bg-field);
+  color: var(--color-text-muted);
+  font-size: var(--mantine-font-size-sm);
+
+  &:hover {
+    border-color: var(--color-border-emphasis);
+    color: var(--color-text);
+  }
+}
+
+.goToCollapsed {
+  justify-content: center;
+  margin-inline: 10px;
+  padding: 0;
+}
+
+/* Groups */
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.groupLabel {
+  padding: 12px 8px 4px;
+  color: var(--color-text-muted);
+  font-size: var(--mantine-font-size-xs);
+  font-weight: 500;
+}
+
+.groupToggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 24px;
+  margin-block: -4px;
+  color: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+
+  &:hover {
+    color: var(--color-text);
+  }
+}
+
+.groupLine {
+  height: 1px;
+  margin: 8px 6px;
+  background: var(--color-border-emphasis);
+}
+
+.links {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+/* Links and the buttons that look like them */
+
+.navItem {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: $item-height;
+  padding: 0 8px;
+  border-radius: 7px;
+  color: var(--color-text-sidenav-link);
+  font-size: var(--mantine-font-size-sm);
+  font-weight: 450;
+  text-decoration: none;
+  user-select: none;
+
+  &:hover {
+    background: var(--color-bg-hover);
+    color: var(--color-text-sidenav-link-active);
+  }
+}
+
+.navItemActive,
+.navItemActive:hover {
+  background: var(--color-bg-sidenav-link-active);
+  color: var(--color-text-sidenav-link-active);
+  font-weight: 550;
+}
+
+.navItemActive .navItemIcon {
+  color: var(--color-text-brand);
+}
+
+.navItemIcon {
+  display: inline-flex;
+  flex: none;
+  color: var(--color-text-muted);
+}
+
+.navItemLabel {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.navCollapsed .navItem {
+  justify-content: center;
+  padding: 0;
+}
+
+/* How many alerts are firing */
+
+.count {
+  flex: none;
+  min-width: 20px;
+  padding: 0 6px;
+  border-radius: 99px;
+  font-size: var(--mantine-font-size-xs);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  line-height: 18px;
+  text-align: center;
+}
+
+.danger {
+  background: var(--color-bg-danger-subtle);
+  color: var(--color-text-danger);
+}
+
+.neutral {
+  background: var(--color-bg-muted);
+  color: var(--color-text);
+}
+
+.unknown {
+  background: var(--color-bg-unknown-subtle);
+  color: var(--color-text-unknown);
+}
+
+.navCollapsed .count {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  min-width: 16px;
+  padding: 0 4px;
+  box-shadow: 0 0 0 2px var(--color-bg-sidenav);
+  font-size: 11px;
+  line-height: 16px;
+}
+
+/* User menu */
+
+.userMenu {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 40px;
+  padding: 4px 8px;
+  border-radius: 7px;
+  color: var(--color-text);
+
+  &:hover {
+    background: var(--color-bg-hover);
+  }
+}
+
+.userMenuCollapsed {
+  justify-content: center;
+  padding: 4px 0;
+}
+
+.userMenuInfo {
+  flex: 1;
+  overflow: hidden;
+}
+
+.userMenuName,
+.userMenuTeam {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.userMenuTeam {
+  color: var(--color-text-muted);
+}
+
+/* On a phone: a bar at the top, and the menu as a drawer */
+
+.topBar {
+  display: none;
+}
+
+.drawer {
+  background: var(--color-bg-sidenav);
+}
+
+.drawerBody {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  padding: 0;
+}
+
+.drawerNav {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+
+  .navItem,
+  .userMenu,
+  .goTo {
+    min-height: 44px;
+    font-size: var(--mantine-font-size-md);
+  }
+
+  .groupToggle {
+    min-height: 44px;
+    margin-block: -8px;
+  }
+}
+
+@media (max-width: $phone) {
+  .nav {
+    display: none;
+  }
+
+  .topBar {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 6px;
+    height: var(--app-top-bar-height);
+    padding: 0 6px;
+    border-bottom: 1px solid var(--color-border);
+    background: var(--color-bg-sidenav);
+  }
+
+  .topBarEnd {
+    display: flex;
+    align-items: center;
+    margin-left: auto;
+  }
+
+  .topBarCount {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding-inline: 6px;
+    text-decoration: none;
+  }
+}

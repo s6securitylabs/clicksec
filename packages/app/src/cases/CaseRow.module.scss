@@ -1,0 +1,58 @@
+.name {
+  font-weight: 600;
+
+  a {
+    overflow-wrap: anywhere;
+    color: var(--color-text);
+    text-decoration: none;
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+}
+
+.closed .name {
+  font-weight: 500;
+
+  a {
+    color: var(--color-text-muted);
+  }
+}
+
+.summary,
+.sub {
+  color: var(--color-text-muted);
+  font-size: var(--mantine-font-size-xs);
+}
+
+/* The start is enough to tell two investigations apart. */
+.summary {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.rule {
+  overflow-wrap: anywhere;
+}
+
+@container list-table (max-width: 980px) {
+  .rule {
+    display: inline;
+
+    & + .rule::before {
+      content: ', ';
+    }
+  }
+}
+
+@media (width <= 700px) {
+  .name a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 32px;
+  }
+}

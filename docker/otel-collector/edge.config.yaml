@@ -1,0 +1,78 @@
+# Edge-role overlay merged via CUSTOM_OTELCOL_CONFIG_FILE (same mechanism as
+# docker/otel-collector/custom.config.yaml and the otel-collector-custom
+# smoke service). Layers over bootstrap config.yaml processors/extensions.
+# See packages/otel-collector/README.md for the custom-config swap pattern.
+#
+# Pipeline name MUST be one the OpAMP remote config never writes. The
+# remote config owns traces, metrics, logs/in, logs/out-default,
+# logs/out-rrweb, and (when enabled) metrics/promql
+# (packages/api/src/opamp/controllers/opampController.ts). A new name
+# (logs/edge-forward) survives the apply; an owned name is overwritten
+# on every heartbeat (Pitfall 3).
+#
+# Receiver port 4319 is distinct from 4318, which the remote config's
+# otlp/hyperdx receiver owns.
+#
+# verified at execution 2026-08-14 on collector 0.155.0: a second
+# fixture POST to :4319 after the APPLIED transition landed in
+# default.otel_logs (count 2). The new-named pipeline survived the
+# remote-config merge. Both gateway and edge image HEALTHCHECKs stayed
+# healthy; port 13133 still answered
+# {"status":"Server available"} from inside the compose network.
+receivers:
+  otlp/edge:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4319
+extensions:
+  # The edge answers "accepted" only after a request is written to disk here, on
+  # the edge's queue volume. Removing that volume removes accepted logs.
+  # This is the same extension, with the same values, that the app sends to every
+  # collector (packages/api/src/pipelines/standardDurability.ts). It is repeated
+  # so that the edge also keeps logs before it has heard from the app.
+  file_storage/standard:
+    create_directory: true
+    directory: /var/lib/clicksec/queues/${env:CLICKSEC_AGENT_ROLE:-gateway}/baseline
+    directory_permissions: '0700'
+    fsync: true
+    recreate: false
+    timeout: 5s
+    compaction:
+      on_start: false
+      on_rebound: false
+exporters:
+  otlphttp/gateway:
+    endpoint: http://otel-collector:4318
+    # Gateway bearertokenauth/hyperdx uses an empty scheme after
+    # registration (collectorAuthenticationEnforced: true). Header value
+    # is the raw team apiKey — no Bearer prefix.
+    headers:
+      authorization: ${env:EDGE_INGESTION_API_KEY:-}
+    # Keep trying for as long as the gateway is away or its queue is full.
+    retry_on_failure:
+      enabled: true
+      initial_interval: 1s
+      max_interval: 30s
+      max_elapsed_time: 0s
+    # Batching is off here on purpose. Each request goes on as it was
+    # accepted. A merged one can pass the 20 MiB that the gateway takes, and the
+    # gateway would then refuse it for good. The gateway makes the large batches.
+    sending_queue:
+      enabled: true
+      storage: file_storage/standard
+      sizer: bytes
+      queue_size: ${env:CLICKSEC_EDGE_FORWARD_QUEUE_CAPACITY_BYTES:-1073741824}
+      num_consumers: 10
+      batch:
+        enabled: false
+      # When the queue is full the sender gets a 503 and must send again.
+      block_on_overflow: false
+service:
+  # The supervisor adds these to the ones the app sends.
+  extensions: [health_check, file_storage/standard]
+  pipelines:
+    logs/edge-forward:
+      receivers: [otlp/edge]
+      # No batch step: it would hold accepted logs in memory only.
+      processors: [memory_limiter]
+      exporters: [otlphttp/gateway]

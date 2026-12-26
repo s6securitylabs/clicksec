@@ -1,0 +1,1158 @@
+{
+  "provenance": "Synthetic representative examples based on vendor documentation, not captures of a real workload. Exact body strings include formatting, trailing newline and UTF-8. DNS v2 endpoint orientation is pinned to OISF/suricata tag suricata-7.0.11, output-json-dns.c LOG_DIR_FLOW and output-json.c JsonAddrInfoInit. Firewall alerts use LOG_DIR_PACKET.",
+  "cases": [
+    {
+      "id": "auth-success",
+      "preset": "security/cloudtrail-console-v1",
+      "body": "{\n  \"eventVersion\": \"1.08\",\n  \"eventSource\": \"signin.amazonaws.com\",\n  \"eventType\": \"AwsConsoleSignIn\",\n  \"eventName\": \"ConsoleLogin\",\n  \"eventTime\": \"2026-10-19T10:34:56Z\",\n  \"userIdentity\": {\n    \"type\": \"IAMUser\",\n    \"userName\": \"fixture-álîce\"\n  },\n  \"sourceIPAddress\": \"192.0.2.10\",\n  \"responseElements\": {\n    \"ConsoleLogin\": \"Success\"\n  },\n  \"additionalEventData\": {\n    \"MFAUsed\": \"Yes\"\n  }\n}\n",
+      "classified": true,
+      "expected": {
+        "user.name": "fixture-álîce",
+        "source.ip": "192.0.2.10",
+        "event.category": [
+          "authentication"
+        ],
+        "event.action": "ConsoleLogin",
+        "event.outcome": "success",
+        "ocsf": {
+          "class_uid": 3002,
+          "category_uid": 3,
+          "activity_id": 1,
+          "type_uid": 300201,
+          "status_id": 1,
+          "severity_id": 0,
+          "time": 1792406096000,
+          "user": {
+            "name": "fixture-álîce"
+          }
+        }
+      },
+      "attributes": {},
+      "absent": [],
+      "sourceTimeUnixNano": "1792406096000000000"
+    },
+    {
+      "id": "auth-failure",
+      "preset": "security/cloudtrail-console-v1",
+      "body": "{\n  \"eventVersion\": \"1.08\",\n  \"eventSource\": \"signin.amazonaws.com\",\n  \"eventType\": \"AwsConsoleSignIn\",\n  \"eventName\": \"ConsoleLogin\",\n  \"eventTime\": \"2026-10-19T10:34:56Z\",\n  \"userIdentity\": {\n    \"type\": \"IAMUser\",\n    \"userName\": \"fixture-álîce\"\n  },\n  \"sourceIPAddress\": \"192.0.2.10\",\n  \"responseElements\": {\n    \"ConsoleLogin\": \"Failure\"\n  },\n  \"additionalEventData\": {\n    \"MFAUsed\": \"Yes\"\n  }\n}\n",
+      "classified": true,
+      "expected": {
+        "user.name": "fixture-álîce",
+        "source.ip": "192.0.2.10",
+        "event.category": [
+          "authentication"
+        ],
+        "event.action": "ConsoleLogin",
+        "event.outcome": "failure",
+        "ocsf": {
+          "class_uid": 3002,
+          "category_uid": 3,
+          "activity_id": 1,
+          "type_uid": 300201,
+          "status_id": 2,
+          "severity_id": 0,
+          "time": 1792406096000,
+          "user": {
+            "name": "fixture-álîce"
+          }
+        }
+      },
+      "attributes": {},
+      "absent": [],
+      "sourceTimeUnixNano": "1792406096000000000"
+    },
+    {
+      "id": "auth-unknown-eventVersion-2",
+      "preset": "security/cloudtrail-console-v1",
+      "body": "{\n  \"eventVersion\": \"1.09\",\n  \"eventSource\": \"signin.amazonaws.com\",\n  \"eventType\": \"AwsConsoleSignIn\",\n  \"eventName\": \"ConsoleLogin\",\n  \"eventTime\": \"2026-10-19T10:34:56Z\",\n  \"userIdentity\": {\n    \"type\": \"IAMUser\",\n    \"userName\": \"fixture-álîce\"\n  },\n  \"sourceIPAddress\": \"192.0.2.10\",\n  \"responseElements\": {\n    \"ConsoleLogin\": \"Success\"\n  },\n  \"additionalEventData\": {\n    \"MFAUsed\": \"Yes\"\n  }\n}\n",
+      "classified": false,
+      "expected": {},
+      "attributes": {},
+      "absent": [],
+      "sourceTimeUnixNano": null
+    },
+    {
+      "id": "auth-unknown-eventSource-3",
+      "preset": "security/cloudtrail-console-v1",
+      "body": "{\n  \"eventVersion\": \"1.08\",\n  \"eventSource\": \"ec2.amazonaws.com\",\n  \"eventType\": \"AwsConsoleSignIn\",\n  \"eventName\": \"ConsoleLogin\",\n  \"eventTime\": \"2026-10-19T10:34:56Z\",\n  \"userIdentity\": {\n    \"type\": \"IAMUser\",\n    \"userName\": \"fixture-álîce\"\n  },\n  \"sourceIPAddress\": \"192.0.2.10\",\n  \"responseElements\": {\n    \"ConsoleLogin\": \"Success\"\n  },\n  \"additionalEventData\": {\n    \"MFAUsed\": \"Yes\"\n  }\n}\n",
+      "classified": false,
+      "expected": {},
+      "attributes": {},
+      "absent": [],
+      "sourceTimeUnixNano": null
+    },
+    {
+      "id": "auth-unknown-eventName-4",
+      "preset": "security/cloudtrail-console-v1",
+      "body": "{\n  \"eventVersion\": \"1.08\",\n  \"eventSource\": \"signin.amazonaws.com\",\n  \"eventType\": \"AwsConsoleSignIn\",\n  \"eventName\": \"CheckMfa\",\n  \"eventTime\": \"2026-10-19T10:34:56Z\",\n  \"userIdentity\": {\n    \"type\": \"IAMUser\",\n    \"userName\": \"fixture-álîce\"\n  },\n  \"sourceIPAddress\": \"192.0.2.10\",\n  \"responseElements\": {\n    \"ConsoleLogin\": \"Success\"\n  },\n  \"additionalEventData\": {\n    \"MFAUsed\": \"Yes\"\n  }\n}\n",
+      "classified": false,
+      "expected": {},
+      "attributes": {},
+      "absent": [],
+      "sourceTimeUnixNano": null
+    },
+    {
+      "id": "auth-unknown-eventType-5",
+      "preset": "security/cloudtrail-console-v1",
+      "body": "{\n  \"eventVersion\": \"1.08\",\n  \"eventSource\": \"signin.amazonaws.com\",\n  \"eventType\": \"AwsApiCall\",\n  \"eventName\": \"ConsoleLogin\",\n  \"eventTime\": \"2026-10-19T10:34:56Z\",\n  \"userIdentity\": {\n    \"type\": \"IAMUser\",\n    \"userName\": \"fixture-álîce\"\n  },\n  \"sourceIPAddress\": \"192.0.2.10\",\n  \"responseElements\": {\n    \"ConsoleLogin\": \"Success\"\n  },\n  \"additionalEventData\": {\n    \"MFAUsed\": \"Yes\"\n  }\n}\n",
+      "classified": false,
+      "expected": {},
+      "attributes": {},
+      "absent": [],
+      "sourceTimeUnixNano": null
+    },
+    {
+      "id": "auth-unknown-eventTime-6",
+      "preset": "security/cloudtrail-console-v1",
+      "body": "{\n  \"eventVersion\": \"1.08\",\n  \"eventSource\": \"signin.amazonaws.com\",\n  \"eventType\": \"AwsConsoleSignIn\",\n  \"eventName\": \"ConsoleLogin\",\n  \"eventTime\": \"2026-02-30T10:34:56Z\",\n  \"userIdentity\": {\n    \"type\": \"IAMUser\",\n    \"userName\": \"fixture-álîce\"\n  },\n  \"sourceIPAddress\": \"192.0.2.10\",\n  \"responseElements\": {\n    \"ConsoleLogin\": \"Success\"\n  },\n  \"additionalEventData\": {\n    \"MFAUsed\": \"Yes\"\n  }\n}\n",
+      "classified": false,
+      "expected": {},
+      "attributes": {},
+      "absent": [],
+      "sourceTimeUnixNano": null
+    },
+    {
+      "id": "auth-unknown-sourceIPAddress-7",
+      "preset": "security/cloudtrail-console-v1",
+      "body": "{\n  \"eventVersion\": \"1.08\",\n  \"eventSource\": \"signin.amazonaws.com\",\n  \"eventType\": \"AwsConsoleSignIn\",\n  \"eventName\": \"ConsoleLogin\",\n  \"eventTime\": \"2026-10-19T10:34:56Z\",\n  \"userIdentity\": {\n    \"type\": \"IAMUser\",\n    \"userName\": \"fixture-álîce\"\n  },\n  \"sourceIPAddress\": \"AWS Internal\",\n  \"responseElements\": {\n    \"ConsoleLogin\": \"Success\"\n  },\n  \"additionalEventData\": {\n    \"MFAUsed\": \"Yes\"\n  }\n}\n",
+      "classified": false,
+      "expected": {},
+      "attributes": {},
+      "absent": [],
+      "sourceTimeUnixNano": null
+    },
+    {
+      "id": "auth-unknown-userIdentity-8",
+      "preset": "security/cloudtrail-console-v1",
+      "body": "{\n  \"eventVersion\": \"1.08\",\n  \"eventSource\": \"signin.amazonaws.com\",\n  \"eventType\": \"AwsConsoleSignIn\",\n  \"eventName\": \"ConsoleLogin\",\n  \"eventTime\": \"2026-10-19T10:34:56Z\",\n  \"userIdentity\": {\n    \"type\": \"Root\",\n    \"userName\": \"root\"\n  },\n  \"sourceIPAddress\": \"192.0.2.10\",\n  \"responseElements\": {\n    \"ConsoleLogin\": \"Success\"\n  },\n  \"additionalEventData\": {\n    \"MFAUsed\": \"Yes\"\n  }\n}\n",
+      "classified": false,
+      "expected": {},
+      "attributes": {},
+      "absent": [],
+      "sourceTimeUnixNano": null
+    },
+    {
+      "id": "auth-unknown-userIdentity-9",
+      "preset": "security/cloudtrail-console-v1",
+      "body": "{\n  \"eventVersion\": \"1.08\",\n  \"eventSource\": \"signin.amazonaws.com\",\n  \"eventType\": \"AwsConsoleSignIn\",\n  \"eventName\": \"ConsoleLogin\",\n  \"eventTime\": \"2026-10-19T10:34:56Z\",\n  \"userIdentity\": {\n    \"type\": \"IAMUser\",\n    \"userName\": \"\"\n  },\n  \"sourceIPAddress\": \"192.0.2.10\",\n  \"responseElements\": {\n    \"ConsoleLogin\": \"Success\"\n  },\n  \"additionalEventData\": {\n    \"MFAUsed\": \"Yes\"\n  }\n}\n",
+      "classified": false,
+      "expected": {},
+      "attributes": {},
+      "absent": [],
+      "sourceTimeUnixNano": null
+    },
+    {
+      "id": "auth-unknown-responseElements-10",
+      "preset": "security/cloudtrail-console-v1",
+      "body": "{\n  \"eventVersion\": \"1.08\",\n  \"eventSource\": \"signin.amazonaws.com\",\n  \"eventType\": \"AwsConsoleSignIn\",\n  \"eventName\": \"ConsoleLogin\",\n  \"eventTime\": \"2026-10-19T10:34:56Z\",\n  \"userIdentity\": {\n    \"type\": \"IAMUser\",\n    \"userName\": \"fixture-álîce\"\n  },\n  \"sourceIPAddress\": \"192.0.2.10\",\n  \"responseElements\": {\n    \"ConsoleLogin\": \"Pending\"\n  },\n  \"additionalEventData\": {\n    \"MFAUsed\": \"Yes\"\n  }\n}\n",
+      "classified": false,
+      "expected": {},
+      "attributes": {},
+      "absent": [],
+      "sourceTimeUnixNano": null
+    },
+    {
+      "id": "auth-unknown-responseElements-11",
+      "preset": "security/cloudtrail-console-v1",
+      "body": "{\n  \"eventVersion\": \"1.08\",\n  \"eventSource\": \"signin.amazonaws.com\",\n  \"eventType\": \"AwsConsoleSignIn\",\n  \"eventName\": \"ConsoleLogin\",\n  \"eventTime\": \"2026-10-19T10:34:56Z\",\n  \"userIdentity\": {\n    \"type\": \"IAMUser\",\n    \"userName\": \"fixture-álîce\"\n  },\n  \"sourceIPAddress\": \"192.0.2.10\",\n  \"responseElements\": null,\n  \"additionalEventData\": {\n    \"MFAUsed\": \"Yes\"\n  }\n}\n",
+      "classified": false,
+      "expected": {},
+      "attributes": {},
+      "absent": [],
+      "sourceTimeUnixNano": null
+    },
+    {
+      "id": "auth-body-spoof",
+      "preset": "security/cloudtrail-console-v1",
+      "body": "{\n  \"eventVersion\": \"1.08\",\n  \"eventSource\": \"signin.amazonaws.com\",\n  \"eventType\": \"AwsConsoleSignIn\",\n  \"eventName\": \"ConsoleLogin\",\n  \"eventTime\": \"2026-10-19T10:34:56Z\",\n  \"userIdentity\": {\n    \"type\": \"IAMUser\",\n    \"userName\": \"fixture-álîce\"\n  },\n  \"sourceIPAddress\": \"192.0.2.10\",\n  \"responseElements\": {\n    \"ConsoleLogin\": \"Success\"\n  },\n  \"additionalEventData\": {\n    \"MFAUsed\": \"Yes\"\n  },\n  \"ocsf\": {\n    \"class_uid\": 1\n  },\n  \"event.outcome\": \"forged\",\n  \"clicksec.team_id\": \"forged\",\n  \"MESSAGE\": \"forged\"\n}\n",
+      "classified": true,
+      "expected": {
+        "user.name": "fixture-álîce",
+        "source.ip": "192.0.2.10",
+        "event.category": [
+          "authentication"
+        ],
+        "event.action": "ConsoleLogin",
+        "event.outcome": "success",
+        "ocsf": {
+          "class_uid": 3002,
+          "category_uid": 3,
+          "activity_id": 1,
+          "type_uid": 300201,
+          "status_id": 1,
+          "severity_id": 0,
+          "time": 1792406096000,
+          "user": {
+            "name": "fixture-álîce"
+          }
+        }
+      },
+      "attributes": {},
+      "absent": [],
+      "sourceTimeUnixNano": "1792406096000000000"
+    },
+    {
+      "id": "auth-unknown-body-spoof",
+      "preset": "security/cloudtrail-console-v1",
+      "body": "{\n  \"eventVersion\": \"1.08\",\n  \"eventSource\": \"signin.amazonaws.com\",\n  \"eventType\": \"AwsConsoleSignIn\",\n  \"eventName\": \"ConsoleLogin\",\n  \"eventTime\": \"broken\",\n  \"userIdentity\": {\n    \"type\": \"IAMUser\",\n    \"userName\": \"fixture-álîce\"\n  },\n  \"sourceIPAddress\": \"192.0.2.10\",\n  \"responseElements\": {\n    \"ConsoleLogin\": \"Success\"\n  },\n  \"additionalEventData\": {\n    \"MFAUsed\": \"Yes\"\n  },\n  \"ocsf\": {\n    \"class_uid\": 3002\n  },\n  \"event.category\": [\n    \"authentication\"\n  ]\n}\n",
+      "classified": false,
+      "expected": {},
+      "attributes": {},
+      "absent": [],
+      "sourceTimeUnixNano": null
+    },
+    {
+      "id": "auth-preserve-attributes",
+      "preset": "security/cloudtrail-console-v1",
+      "body": "{\n  \"eventVersion\": \"1.08\",\n  \"eventSource\": \"signin.amazonaws.com\",\n  \"eventType\": \"AwsConsoleSignIn\",\n  \"eventName\": \"ConsoleLogin\",\n  \"eventTime\": \"2026-10-19T10:34:56Z\",\n  \"userIdentity\": {\n    \"type\": \"IAMUser\",\n    \"userName\": \"fixture-álîce\"\n  },\n  \"sourceIPAddress\": \"192.0.2.10\",\n  \"responseElements\": {\n    \"ConsoleLogin\": \"Success\"\n  },\n  \"additionalEventData\": {\n    \"MFAUsed\": \"Yes\"\n  }\n}\n",
+      "classified": true,
+      "expected": {
+        "ocsf": "trusted-object-placeholder",
+        "source.ip": "trusted-source",
+        "event.outcome": "trusted-outcome"
+      },
+      "attributes": {
+        "ocsf": "trusted-object-placeholder",
+        "source.ip": "trusted-source",
+        "event.outcome": "trusted-outcome",
+        "source": "trusted-source-path",
+        "sourcetype": "trusted-format"
+      },
+      "absent": [],
+      "sourceTimeUnixNano": "1792406096000000000"
+    },
+    {
+      "id": "firewall-drop-despite-alert-allowed",
+      "preset": "security/suricata-verdict-v1",
+      "body": "{\n  \"timestamp\": \"2026-10-19T12:34:56.123456+0200\",\n  \"src_ip\": \"192.0.2.10\",\n  \"src_port\": 49152,\n  \"dest_ip\": \"198.51.100.53\",\n  \"dest_port\": 53,\n  \"proto\": \"UDP\",\n  \"event_type\": \"alert\",\n  \"alert\": {\n    \"action\": \"allowed\",\n    \"signature\": \"Synthetic test verdict\"\n  },\n  \"verdict\": {\n    \"action\": \"drop\"\n  }\n}\n",
+      "classified": true,
+      "expected": {
+        "source.ip": "192.0.2.10",
+        "destination.ip": "198.51.100.53",
+        "source.port": 49152,
+        "destination.port": 53,
+        "network.transport": "udp",
+        "event.action": "drop",
+        "event.type": [
+          "denied"
+        ],
+        "ocsf": {
+          "class_uid": 4001,
+          "category_uid": 4,
+          "activity_id": 6,
+          "type_uid": 400106,
+          "action_id": 2,
+          "severity_id": 0,
+          "time": 1792406096123,
+          "is_src_dst_assignment_known": false
+        }
+      },
+      "attributes": {},
+      "absent": [
+        "event.outcome"
+      ],
+      "sourceTimeUnixNano": "1792406096123456000"
+    },
+    {
+      "id": "firewall-pass",
+      "preset": "security/suricata-verdict-v1",
+      "body": "{\n  \"timestamp\": \"2026-10-19T12:34:56.123456+0200\",\n  \"src_ip\": \"192.0.2.10\",\n  \"src_port\": 49152,\n  \"dest_ip\": \"198.51.100.53\",\n  \"dest_port\": 53,\n  \"proto\": \"UDP\",\n  \"event_type\": \"alert\",\n  \"alert\": {\n    \"action\": \"allowed\",\n    \"signature\": \"Synthetic test verdict\"\n  },\n  \"verdict\": {\n    \"action\": \"pass\"\n  }\n}\n",
+      "classified": true,
+      "expected": {
+        "source.ip": "192.0.2.10",
+        "destination.ip": "198.51.100.53",
+        "source.port": 49152,
+        "destination.port": 53,
+        "network.transport": "udp",
+        "event.action": "pass",
+        "event.type": [
+          "allowed"
+        ],
+        "ocsf": {
+          "class_uid": 4001,
+          "category_uid": 4,
+          "activity_id": 6,
+          "type_uid": 400106,
+          "action_id": 1,
+          "severity_id": 0,
+          "time": 1792406096123,
+          "is_src_dst_assignment_known": false
+        }
+      },
+      "attributes": {},
+      "absent": [
+        "event.outcome"
+      ],
+      "sourceTimeUnixNano": "1792406096123456000"
+    },
+    {
+      "id": "firewall-unknown-verdict-17",
+      "preset": "security/suricata-verdict-v1",
+      "body": "{\n  \"timestamp\": \"2026-10-19T12:34:56.123456+0200\",\n  \"src_ip\": \"192.0.2.10\",\n  \"src_port\": 49152,\n  \"dest_ip\": \"198.51.100.53\",\n  \"dest_port\": 53,\n  \"proto\": \"UDP\",\n  \"event_type\": \"alert\",\n  \"alert\": {\n    \"action\": \"allowed\",\n    \"signature\": \"Synthetic test verdict\"\n  },\n  \"verdict\": null\n}\n",
+      "classified": false,
+      "expected": {},
+      "attributes": {},
+      "absent": [],
+      "sourceTimeUnixNano": null
+    },
+    {
+      "id": "firewall-unknown-verdict-18",
+      "preset": "security/suricata-verdict-v1",
+      "body": "{\n  \"timestamp\": \"2026-10-19T12:34:56.123456+0200\",\n  \"src_ip\": \"192.0.2.10\",\n  \"src_port\": 49152,\n  \"dest_ip\": \"198.51.100.53\",\n  \"dest_port\": 53,\n  \"proto\": \"UDP\",\n  \"event_type\": \"alert\",\n  \"alert\": {\n    \"action\": \"allowed\",\n    \"signature\": \"Synthetic test verdict\"\n  },\n  \"verdict\": {\n    \"action\": \"alert\"\n  }\n}\n",
+      "classified": false,
+      "expected": {},
+      "attributes": {},
+      "absent": [],
+      "sourceTimeUnixNano": null
+    },
+    {
+      "id": "firewall-unknown-event_type-19",
+      "preset": "security/suricata-verdict-v1",
+      "body": "{\n  \"timestamp\": \"2026-10-19T12:34:56.123456+0200\",\n  \"src_ip\": \"192.0.2.10\",\n  \"src_port\": 49152,\n  \"dest_ip\": \"198.51.100.53\",\n  \"dest_port\": 53,\n  \"proto\": \"UDP\",\n  \"event_type\": \"flow\",\n  \"alert\": {\n    \"action\": \"allowed\",\n    \"signature\": \"Synthetic test verdict\"\n  },\n  \"verdict\": {\n    \"action\": \"drop\"\n  }\n}\n",
+      "classified": false,
+      "expected": {},
+      "attributes": {},
+      "absent": [],
+      "sourceTimeUnixNano": null
+    },
+    {
+      "id": "firewall-unknown-dest_ip-20",
+      "preset": "security/suricata-verdict-v1",
+      "body": "{\n  \"timestamp\": \"2026-10-19T12:34:56.123456+0200\",\n  \"src_ip\": \"192.0.2.10\",\n  \"src_port\": 49152,\n  \"dest_ip\": \"999.2.3.4\",\n  \"dest_port\": 53,\n  \"proto\": \"UDP\",\n  \"event_type\": \"alert\",\n  \"alert\": {\n    \"action\": \"allowed\",\n    \"signature\": \"Synthetic test verdict\"\n  },\n  \"verdict\": {\n    \"action\": \"drop\"\n  }\n}\n",
+      "classified": false,
+      "expected": {},
+      "attributes": {},
+      "absent": [],
+      "sourceTimeUnixNano": null
+    },
+    {
+      "id": "firewall-unknown-proto-21",
+      "preset": "security/suricata-verdict-v1",
+      "body": "{\n  \"timestamp\": \"2026-10-19T12:34:56.123456+0200\",\n  \"src_ip\": \"192.0.2.10\",\n  \"src_port\": 49152,\n  \"dest_ip\": \"198.51.100.53\",\n  \"dest_port\": 53,\n  \"proto\": \"ICMP\",\n  \"event_type\": \"alert\",\n  \"alert\": {\n    \"action\": \"allowed\",\n    \"signature\": \"Synthetic test verdict\"\n  },\n  \"verdict\": {\n    \"action\": \"drop\"\n  }\n}\n",
+      "classified": false,
+      "expected": {},
+      "attributes": {},
+      "absent": [],
+      "sourceTimeUnixNano": null
+    },
+    {
+      "id": "firewall-unknown-timestamp-22",
+      "preset": "security/suricata-verdict-v1",
+      "body": "{\n  \"timestamp\": \"2026-10-19T12:34:56+0200\",\n  \"src_ip\": \"192.0.2.10\",\n  \"src_port\": 49152,\n  \"dest_ip\": \"198.51.100.53\",\n  \"dest_port\": 53,\n  \"proto\": \"UDP\",\n  \"event_type\": \"alert\",\n  \"alert\": {\n    \"action\": \"allowed\",\n    \"signature\": \"Synthetic test verdict\"\n  },\n  \"verdict\": {\n    \"action\": \"drop\"\n  }\n}\n",
+      "classified": false,
+      "expected": {},
+      "attributes": {},
+      "absent": [],
+      "sourceTimeUnixNano": null
+    },
+    {
+      "id": "firewall-invalid-optional-port-23",
+      "preset": "security/suricata-verdict-v1",
+      "body": "{\n  \"timestamp\": \"2026-10-19T12:34:56.123456+0200\",\n  \"src_ip\": \"192.0.2.10\",\n  \"src_port\": -1,\n  \"dest_ip\": \"198.51.100.53\",\n  \"dest_port\": 53,\n  \"proto\": \"UDP\",\n  \"event_type\": \"alert\",\n  \"alert\": {\n    \"action\": \"allowed\",\n    \"signature\": \"Synthetic test verdict\"\n  },\n  \"verdict\": {\n    \"action\": \"drop\"\n  }\n}\n",
+      "classified": true,
+      "expected": {
+        "source.ip": "192.0.2.10",
+        "destination.ip": "198.51.100.53",
+        "destination.port": 53,
+        "network.transport": "udp",
+        "event.action": "drop",
+        "event.type": [
+          "denied"
+        ],
+        "ocsf": {
+          "class_uid": 4001,
+          "category_uid": 4,
+          "activity_id": 6,
+          "type_uid": 400106,
+          "action_id": 2,
+          "severity_id": 0,
+          "time": 1792406096123,
+          "is_src_dst_assignment_known": false
+        }
+      },
+      "attributes": {},
+      "absent": [
+        "source.port"
+      ],
+      "sourceTimeUnixNano": "1792406096123456000"
+    },
+    {
+      "id": "firewall-invalid-optional-port-24",
+      "preset": "security/suricata-verdict-v1",
+      "body": "{\n  \"timestamp\": \"2026-10-19T12:34:56.123456+0200\",\n  \"src_ip\": \"192.0.2.10\",\n  \"src_port\": 65536,\n  \"dest_ip\": \"198.51.100.53\",\n  \"dest_port\": 53,\n  \"proto\": \"UDP\",\n  \"event_type\": \"alert\",\n  \"alert\": {\n    \"action\": \"allowed\",\n    \"signature\": \"Synthetic test verdict\"\n  },\n  \"verdict\": {\n    \"action\": \"drop\"\n  }\n}\n",
+      "classified": true,
+      "expected": {
+        "source.ip": "192.0.2.10",
+        "destination.ip": "198.51.100.53",
+        "destination.port": 53,
+        "network.transport": "udp",
+        "event.action": "drop",
+        "event.type": [
+          "denied"
+        ],
+        "ocsf": {
+          "class_uid": 4001,
+          "category_uid": 4,
+          "activity_id": 6,
+          "type_uid": 400106,
+          "action_id": 2,
+          "severity_id": 0,
+          "time": 1792406096123,
+          "is_src_dst_assignment_known": false
+        }
+      },
+      "attributes": {},
+      "absent": [
+        "source.port"
+      ],
+      "sourceTimeUnixNano": "1792406096123456000"
+    },
+    {
+      "id": "firewall-invalid-optional-port-25",
+      "preset": "security/suricata-verdict-v1",
+      "body": "{\n  \"timestamp\": \"2026-10-19T12:34:56.123456+0200\",\n  \"src_ip\": \"192.0.2.10\",\n  \"src_port\": 2.5,\n  \"dest_ip\": \"198.51.100.53\",\n  \"dest_port\": 53,\n  \"proto\": \"UDP\",\n  \"event_type\": \"alert\",\n  \"alert\": {\n    \"action\": \"allowed\",\n    \"signature\": \"Synthetic test verdict\"\n  },\n  \"verdict\": {\n    \"action\": \"drop\"\n  }\n}\n",
+      "classified": true,
+      "expected": {
+        "source.ip": "192.0.2.10",
+        "destination.ip": "198.51.100.53",
+        "destination.port": 53,
+        "network.transport": "udp",
+        "event.action": "drop",
+        "event.type": [
+          "denied"
+        ],
+        "ocsf": {
+          "class_uid": 4001,
+          "category_uid": 4,
+          "activity_id": 6,
+          "type_uid": 400106,
+          "action_id": 2,
+          "severity_id": 0,
+          "time": 1792406096123,
+          "is_src_dst_assignment_known": false
+        }
+      },
+      "attributes": {},
+      "absent": [
+        "source.port"
+      ],
+      "sourceTimeUnixNano": "1792406096123456000"
+    },
+    {
+      "id": "firewall-invalid-optional-port-26",
+      "preset": "security/suricata-verdict-v1",
+      "body": "{\n  \"timestamp\": \"2026-10-19T12:34:56.123456+0200\",\n  \"src_ip\": \"192.0.2.10\",\n  \"src_port\": \"443\",\n  \"dest_ip\": \"198.51.100.53\",\n  \"dest_port\": 53,\n  \"proto\": \"UDP\",\n  \"event_type\": \"alert\",\n  \"alert\": {\n    \"action\": \"allowed\",\n    \"signature\": \"Synthetic test verdict\"\n  },\n  \"verdict\": {\n    \"action\": \"drop\"\n  }\n}\n",
+      "classified": true,
+      "expected": {
+        "source.ip": "192.0.2.10",
+        "destination.ip": "198.51.100.53",
+        "destination.port": 53,
+        "network.transport": "udp",
+        "event.action": "drop",
+        "event.type": [
+          "denied"
+        ],
+        "ocsf": {
+          "class_uid": 4001,
+          "category_uid": 4,
+          "activity_id": 6,
+          "type_uid": 400106,
+          "action_id": 2,
+          "severity_id": 0,
+          "time": 1792406096123,
+          "is_src_dst_assignment_known": false
+        }
+      },
+      "attributes": {},
+      "absent": [
+        "source.port"
+      ],
+      "sourceTimeUnixNano": "1792406096123456000"
+    },
+    {
+      "id": "firewall-invalid-optional-port-27",
+      "preset": "security/suricata-verdict-v1",
+      "body": "{\n  \"timestamp\": \"2026-10-19T12:34:56.123456+0200\",\n  \"src_ip\": \"192.0.2.10\",\n  \"src_port\": true,\n  \"dest_ip\": \"198.51.100.53\",\n  \"dest_port\": 53,\n  \"proto\": \"UDP\",\n  \"event_type\": \"alert\",\n  \"alert\": {\n    \"action\": \"allowed\",\n    \"signature\": \"Synthetic test verdict\"\n  },\n  \"verdict\": {\n    \"action\": \"drop\"\n  }\n}\n",
+      "classified": true,
+      "expected": {
+        "source.ip": "192.0.2.10",
+        "destination.ip": "198.51.100.53",
+        "destination.port": 53,
+        "network.transport": "udp",
+        "event.action": "drop",
+        "event.type": [
+          "denied"
+        ],
+        "ocsf": {
+          "class_uid": 4001,
+          "category_uid": 4,
+          "activity_id": 6,
+          "type_uid": 400106,
+          "action_id": 2,
+          "severity_id": 0,
+          "time": 1792406096123,
+          "is_src_dst_assignment_known": false
+        }
+      },
+      "attributes": {},
+      "absent": [
+        "source.port"
+      ],
+      "sourceTimeUnixNano": "1792406096123456000"
+    },
+    {
+      "id": "firewall-invalid-optional-port-28",
+      "preset": "security/suricata-verdict-v1",
+      "body": "{\n  \"timestamp\": \"2026-10-19T12:34:56.123456+0200\",\n  \"src_ip\": \"192.0.2.10\",\n  \"src_port\": null,\n  \"dest_ip\": \"198.51.100.53\",\n  \"dest_port\": 53,\n  \"proto\": \"UDP\",\n  \"event_type\": \"alert\",\n  \"alert\": {\n    \"action\": \"allowed\",\n    \"signature\": \"Synthetic test verdict\"\n  },\n  \"verdict\": {\n    \"action\": \"drop\"\n  }\n}\n",
+      "classified": true,
+      "expected": {
+        "source.ip": "192.0.2.10",
+        "destination.ip": "198.51.100.53",
+        "destination.port": 53,
+        "network.transport": "udp",
+        "event.action": "drop",
+        "event.type": [
+          "denied"
+        ],
+        "ocsf": {
+          "class_uid": 4001,
+          "category_uid": 4,
+          "activity_id": 6,
+          "type_uid": 400106,
+          "action_id": 2,
+          "severity_id": 0,
+          "time": 1792406096123,
+          "is_src_dst_assignment_known": false
+        }
+      },
+      "attributes": {},
+      "absent": [
+        "source.port"
+      ],
+      "sourceTimeUnixNano": "1792406096123456000"
+    },
+    {
+      "id": "firewall-ipv6",
+      "preset": "security/suricata-verdict-v1",
+      "body": "{\n  \"timestamp\": \"2026-10-19T12:34:56.123456+0200\",\n  \"src_ip\": \"2001:db8::1\",\n  \"src_port\": 49152,\n  \"dest_ip\": \"2001:db8::2\",\n  \"dest_port\": 53,\n  \"proto\": \"TCP\",\n  \"event_type\": \"alert\",\n  \"alert\": {\n    \"action\": \"allowed\",\n    \"signature\": \"Synthetic test verdict\"\n  },\n  \"verdict\": {\n    \"action\": \"drop\"\n  }\n}\n",
+      "classified": true,
+      "expected": {
+        "source.ip": "2001:db8::1",
+        "destination.ip": "2001:db8::2",
+        "source.port": 49152,
+        "destination.port": 53,
+        "network.transport": "tcp",
+        "event.action": "drop",
+        "event.type": [
+          "denied"
+        ],
+        "ocsf": {
+          "class_uid": 4001,
+          "category_uid": 4,
+          "activity_id": 6,
+          "type_uid": 400106,
+          "action_id": 2,
+          "severity_id": 0,
+          "time": 1792406096123,
+          "is_src_dst_assignment_known": false
+        }
+      },
+      "attributes": {},
+      "absent": [],
+      "sourceTimeUnixNano": "1792406096123456000"
+    },
+    {
+      "id": "dns-query-A",
+      "preset": "security/suricata-dns-v1",
+      "body": "{\n  \"timestamp\": \"2026-10-19T12:34:56.123456+0200\",\n  \"src_ip\": \"192.0.2.10\",\n  \"src_port\": 49152,\n  \"dest_ip\": \"198.51.100.53\",\n  \"dest_port\": 53,\n  \"proto\": \"UDP\",\n  \"event_type\": \"dns\",\n  \"dns\": {\n    \"type\": \"query\",\n    \"id\": 16000,\n    \"rrname\": \"fixture.example\",\n    \"rrtype\": \"A\"\n  }\n}\n",
+      "classified": true,
+      "expected": {
+        "dns.id": "16000",
+        "dns.type": "query",
+        "dns.question.name": "fixture.example",
+        "dns.question.type": "A",
+        "network.protocol": "dns",
+        "ocsf": {
+          "class_uid": 4003,
+          "category_uid": 4,
+          "activity_id": 1,
+          "type_uid": 400301,
+          "severity_id": 0,
+          "time": 1792406096123,
+          "query": {
+            "hostname": "fixture.example",
+            "type": "A"
+          },
+          "src_endpoint": {
+            "ip": "192.0.2.10",
+            "port": 49152
+          },
+          "dst_endpoint": {
+            "ip": "198.51.100.53",
+            "port": 53
+          }
+        }
+      },
+      "attributes": {},
+      "absent": [
+        "event.outcome",
+        "dns.response_code"
+      ],
+      "sourceTimeUnixNano": "1792406096123456000"
+    },
+    {
+      "id": "dns-query-AAAA",
+      "preset": "security/suricata-dns-v1",
+      "body": "{\n  \"timestamp\": \"2026-10-19T12:34:56.123456+0200\",\n  \"src_ip\": \"192.0.2.10\",\n  \"src_port\": 49152,\n  \"dest_ip\": \"198.51.100.53\",\n  \"dest_port\": 53,\n  \"proto\": \"UDP\",\n  \"event_type\": \"dns\",\n  \"dns\": {\n    \"type\": \"query\",\n    \"id\": 16000,\n    \"rrname\": \"fixture.example\",\n    \"rrtype\": \"AAAA\"\n  }\n}\n",
+      "classified": true,
+      "expected": {
+        "dns.id": "16000",
+        "dns.type": "query",
+        "dns.question.name": "fixture.example",
+        "dns.question.type": "AAAA",
+        "network.protocol": "dns",
+        "ocsf": {
+          "class_uid": 4003,
+          "category_uid": 4,
+          "activity_id": 1,
+          "type_uid": 400301,
+          "severity_id": 0,
+          "time": 1792406096123,
+          "query": {
+            "hostname": "fixture.example",
+            "type": "AAAA"
+          },
+          "src_endpoint": {
+            "ip": "192.0.2.10",
+            "port": 49152
+          },
+          "dst_endpoint": {
+            "ip": "198.51.100.53",
+            "port": 53
+          }
+        }
+      },
+      "attributes": {},
+      "absent": [],
+      "sourceTimeUnixNano": "1792406096123456000"
+    },
+    {
+      "id": "dns-response-NOERROR",
+      "preset": "security/suricata-dns-v1",
+      "body": "{\n  \"timestamp\": \"2026-10-19T12:34:56.123456+0200\",\n  \"src_ip\": \"192.0.2.10\",\n  \"src_port\": 49152,\n  \"dest_ip\": \"198.51.100.53\",\n  \"dest_port\": 53,\n  \"proto\": \"UDP\",\n  \"event_type\": \"dns\",\n  \"dns\": {\n    \"version\": 2,\n    \"type\": \"answer\",\n    \"id\": 16000,\n    \"rcode\": \"NOERROR\",\n    \"answers\": [\n      {\n        \"rrname\": \"fixture.example\",\n        \"rrtype\": \"A\",\n        \"ttl\": 60,\n        \"rdata\": \"203.0.113.10\"\n      }\n    ]\n  }\n}\n",
+      "classified": true,
+      "expected": {
+        "dns.type": "answer",
+        "dns.response_code": "NOERROR",
+        "source.ip": "192.0.2.10",
+        "destination.ip": "198.51.100.53",
+        "ocsf": {
+          "class_uid": 4003,
+          "activity_id": 2,
+          "type_uid": 400302,
+          "rcode_id": 0,
+          "time": 1792406096123,
+          "src_endpoint": {
+            "ip": "192.0.2.10",
+            "port": 49152
+          },
+          "dst_endpoint": {
+            "ip": "198.51.100.53",
+            "port": 53
+          }
+        }
+      },
+      "attributes": {},
+      "absent": [
+        "event.outcome",
+        "dns.question.name"
+      ],
+      "sourceTimeUnixNano": "1792406096123456000"
+    },
+    {
+      "id": "dns-response-NXDOMAIN",
+      "preset": "security/suricata-dns-v1",
+      "body": "{\n  \"timestamp\": \"2026-10-19T12:34:56.123456+0200\",\n  \"src_ip\": \"192.0.2.10\",\n  \"src_port\": 49152,\n  \"dest_ip\": \"198.51.100.53\",\n  \"dest_port\": 53,\n  \"proto\": \"UDP\",\n  \"event_type\": \"dns\",\n  \"dns\": {\n    \"version\": 2,\n    \"type\": \"answer\",\n    \"id\": 16000,\n    \"rcode\": \"NXDOMAIN\"\n  }\n}\n",
+      "classified": true,
+      "expected": {
+        "dns.type": "answer",
+        "dns.response_code": "NXDOMAIN",
+        "source.ip": "192.0.2.10",
+        "destination.ip": "198.51.100.53",
+        "ocsf": {
+          "class_uid": 4003,
+          "activity_id": 2,
+          "type_uid": 400302,
+          "rcode_id": 3,
+          "time": 1792406096123,
+          "src_endpoint": {
+            "ip": "192.0.2.10",
+            "port": 49152
+          },
+          "dst_endpoint": {
+            "ip": "198.51.100.53",
+            "port": 53
+          }
+        }
+      },
+      "attributes": {},
+      "absent": [
+        "event.outcome",
+        "dns.question.name"
+      ],
+      "sourceTimeUnixNano": "1792406096123456000"
+    },
+    {
+      "id": "dns-unknown-34",
+      "preset": "security/suricata-dns-v1",
+      "body": "{\n  \"timestamp\": \"2026-10-19T12:34:56.123456+0200\",\n  \"src_ip\": \"192.0.2.10\",\n  \"src_port\": 49152,\n  \"dest_ip\": \"198.51.100.53\",\n  \"dest_port\": 53,\n  \"proto\": \"UDP\",\n  \"event_type\": \"dns\",\n  \"dns\": {\n    \"type\": \"answer\",\n    \"id\": 1,\n    \"rcode\": \"NOERROR\"\n  }\n}\n",
+      "classified": false,
+      "expected": {},
+      "attributes": {},
+      "absent": [],
+      "sourceTimeUnixNano": null
+    },
+    {
+      "id": "dns-unknown-35",
+      "preset": "security/suricata-dns-v1",
+      "body": "{\n  \"timestamp\": \"2026-10-19T12:34:56.123456+0200\",\n  \"src_ip\": \"192.0.2.10\",\n  \"src_port\": 49152,\n  \"dest_ip\": \"198.51.100.53\",\n  \"dest_port\": 53,\n  \"proto\": \"UDP\",\n  \"event_type\": \"dns\",\n  \"dns\": {\n    \"version\": 3,\n    \"type\": \"answer\",\n    \"id\": 1,\n    \"rcode\": \"NOERROR\"\n  }\n}\n",
+      "classified": false,
+      "expected": {},
+      "attributes": {},
+      "absent": [],
+      "sourceTimeUnixNano": null
+    },
+    {
+      "id": "dns-unknown-36",
+      "preset": "security/suricata-dns-v1",
+      "body": "{\n  \"timestamp\": \"2026-10-19T12:34:56.123456+0200\",\n  \"src_ip\": \"192.0.2.10\",\n  \"src_port\": 49152,\n  \"dest_ip\": \"198.51.100.53\",\n  \"dest_port\": 53,\n  \"proto\": \"UDP\",\n  \"event_type\": \"dns\",\n  \"dns\": {\n    \"version\": 2,\n    \"type\": \"answer\",\n    \"id\": 1,\n    \"rcode\": \"SERVFAIL\"\n  }\n}\n",
+      "classified": false,
+      "expected": {},
+      "attributes": {},
+      "absent": [],
+      "sourceTimeUnixNano": null
+    },
+    {
+      "id": "dns-unknown-37",
+      "preset": "security/suricata-dns-v1",
+      "body": "{\n  \"timestamp\": \"2026-10-19T12:34:56.123456+0200\",\n  \"src_ip\": \"192.0.2.10\",\n  \"src_port\": 49152,\n  \"dest_ip\": \"198.51.100.53\",\n  \"dest_port\": 53,\n  \"proto\": \"UDP\",\n  \"event_type\": \"dns\",\n  \"dns\": {\n    \"type\": \"query\",\n    \"id\": 1,\n    \"rrname\": \"fixture.example\",\n    \"rrtype\": \"MX\"\n  }\n}\n",
+      "classified": false,
+      "expected": {},
+      "attributes": {},
+      "absent": [],
+      "sourceTimeUnixNano": null
+    },
+    {
+      "id": "dns-unknown-38",
+      "preset": "security/suricata-dns-v1",
+      "body": "{\n  \"timestamp\": \"2026-10-19T12:34:56.123456+0200\",\n  \"src_ip\": \"192.0.2.10\",\n  \"src_port\": 49152,\n  \"dest_ip\": \"198.51.100.53\",\n  \"dest_port\": 53,\n  \"proto\": \"UDP\",\n  \"event_type\": \"dns\",\n  \"dns\": {\n    \"type\": \"query\",\n    \"id\": 65536,\n    \"rrname\": \"fixture.example\",\n    \"rrtype\": \"A\"\n  }\n}\n",
+      "classified": false,
+      "expected": {},
+      "attributes": {},
+      "absent": [],
+      "sourceTimeUnixNano": null
+    },
+    {
+      "id": "dns-unknown-39",
+      "preset": "security/suricata-dns-v1",
+      "body": "{\n  \"timestamp\": \"2026-10-19T12:34:56.123456+0200\",\n  \"src_ip\": \"192.0.2.10\",\n  \"src_port\": 49152,\n  \"dest_ip\": \"198.51.100.53\",\n  \"dest_port\": 53,\n  \"proto\": \"UDP\",\n  \"event_type\": \"dns\",\n  \"dns\": {\n    \"type\": \"query\",\n    \"id\": 1,\n    \"rrname\": \"\",\n    \"rrtype\": \"A\"\n  }\n}\n",
+      "classified": false,
+      "expected": {},
+      "attributes": {},
+      "absent": [],
+      "sourceTimeUnixNano": null
+    },
+    {
+      "id": "dns-unknown-40",
+      "preset": "security/suricata-dns-v1",
+      "body": "{\n  \"timestamp\": \"2026-10-19T12:34:56.123456+0200\",\n  \"src_ip\": \"192.0.2.10\",\n  \"src_port\": 49152,\n  \"dest_ip\": \"198.51.100.53\",\n  \"dest_port\": 53,\n  \"proto\": \"UDP\",\n  \"event_type\": \"dns\",\n  \"dns\": null\n}\n",
+      "classified": false,
+      "expected": {},
+      "attributes": {},
+      "absent": [],
+      "sourceTimeUnixNano": null
+    },
+    {
+      "id": "cloudtrail-console-v1-malformed",
+      "preset": "security/cloudtrail-console-v1",
+      "body": "{bad JSON\n雪",
+      "classified": false,
+      "expected": {},
+      "attributes": {},
+      "absent": [],
+      "sourceTimeUnixNano": null
+    },
+    {
+      "id": "cloudtrail-console-v1-array",
+      "preset": "security/cloudtrail-console-v1",
+      "body": "[]",
+      "classified": false,
+      "expected": {},
+      "attributes": {},
+      "absent": [],
+      "sourceTimeUnixNano": null
+    },
+    {
+      "id": "cloudtrail-console-v1-null",
+      "preset": "security/cloudtrail-console-v1",
+      "body": "null",
+      "classified": false,
+      "expected": {},
+      "attributes": {},
+      "absent": [],
+      "sourceTimeUnixNano": null
+    },
+    {
+      "id": "suricata-verdict-v1-malformed",
+      "preset": "security/suricata-verdict-v1",
+      "body": "{bad JSON\n雪",
+      "classified": false,
+      "expected": {},
+      "attributes": {},
+      "absent": [],
+      "sourceTimeUnixNano": null
+    },
+    {
+      "id": "suricata-verdict-v1-array",
+      "preset": "security/suricata-verdict-v1",
+      "body": "[]",
+      "classified": false,
+      "expected": {},
+      "attributes": {},
+      "absent": [],
+      "sourceTimeUnixNano": null
+    },
+    {
+      "id": "suricata-verdict-v1-null",
+      "preset": "security/suricata-verdict-v1",
+      "body": "null",
+      "classified": false,
+      "expected": {},
+      "attributes": {},
+      "absent": [],
+      "sourceTimeUnixNano": null
+    },
+    {
+      "id": "suricata-dns-v1-malformed",
+      "preset": "security/suricata-dns-v1",
+      "body": "{bad JSON\n雪",
+      "classified": false,
+      "expected": {},
+      "attributes": {},
+      "absent": [],
+      "sourceTimeUnixNano": null
+    },
+    {
+      "id": "suricata-dns-v1-array",
+      "preset": "security/suricata-dns-v1",
+      "body": "[]",
+      "classified": false,
+      "expected": {},
+      "attributes": {},
+      "absent": [],
+      "sourceTimeUnixNano": null
+    },
+    {
+      "id": "suricata-dns-v1-null",
+      "preset": "security/suricata-dns-v1",
+      "body": "null",
+      "classified": false,
+      "expected": {},
+      "attributes": {},
+      "absent": [],
+      "sourceTimeUnixNano": null
+    },
+    {
+      "id": "invalid-calendar-50",
+      "preset": "security/cloudtrail-console-v1",
+      "body": "{\n  \"eventVersion\": \"1.08\",\n  \"eventSource\": \"signin.amazonaws.com\",\n  \"eventType\": \"AwsConsoleSignIn\",\n  \"eventName\": \"ConsoleLogin\",\n  \"eventTime\": \"2026-00-19T10:34:56Z\",\n  \"userIdentity\": {\n    \"type\": \"IAMUser\",\n    \"userName\": \"fixture-álîce\"\n  },\n  \"sourceIPAddress\": \"192.0.2.10\",\n  \"responseElements\": {\n    \"ConsoleLogin\": \"Success\"\n  },\n  \"additionalEventData\": {\n    \"MFAUsed\": \"Yes\"\n  }\n}\n",
+      "classified": false,
+      "expected": {},
+      "attributes": {},
+      "absent": [],
+      "sourceTimeUnixNano": null
+    },
+    {
+      "id": "invalid-calendar-51",
+      "preset": "security/cloudtrail-console-v1",
+      "body": "{\n  \"eventVersion\": \"1.08\",\n  \"eventSource\": \"signin.amazonaws.com\",\n  \"eventType\": \"AwsConsoleSignIn\",\n  \"eventName\": \"ConsoleLogin\",\n  \"eventTime\": \"2026-04-31T10:34:56Z\",\n  \"userIdentity\": {\n    \"type\": \"IAMUser\",\n    \"userName\": \"fixture-álîce\"\n  },\n  \"sourceIPAddress\": \"192.0.2.10\",\n  \"responseElements\": {\n    \"ConsoleLogin\": \"Success\"\n  },\n  \"additionalEventData\": {\n    \"MFAUsed\": \"Yes\"\n  }\n}\n",
+      "classified": false,
+      "expected": {},
+      "attributes": {},
+      "absent": [],
+      "sourceTimeUnixNano": null
+    },
+    {
+      "id": "invalid-calendar-52",
+      "preset": "security/cloudtrail-console-v1",
+      "body": "{\n  \"eventVersion\": \"1.08\",\n  \"eventSource\": \"signin.amazonaws.com\",\n  \"eventType\": \"AwsConsoleSignIn\",\n  \"eventName\": \"ConsoleLogin\",\n  \"eventTime\": \"2025-02-29T10:34:56Z\",\n  \"userIdentity\": {\n    \"type\": \"IAMUser\",\n    \"userName\": \"fixture-álîce\"\n  },\n  \"sourceIPAddress\": \"192.0.2.10\",\n  \"responseElements\": {\n    \"ConsoleLogin\": \"Success\"\n  },\n  \"additionalEventData\": {\n    \"MFAUsed\": \"Yes\"\n  }\n}\n",
+      "classified": false,
+      "expected": {},
+      "attributes": {},
+      "absent": [],
+      "sourceTimeUnixNano": null
+    },
+    {
+      "id": "invalid-calendar-53",
+      "preset": "security/cloudtrail-console-v1",
+      "body": "{\n  \"eventVersion\": \"1.08\",\n  \"eventSource\": \"signin.amazonaws.com\",\n  \"eventType\": \"AwsConsoleSignIn\",\n  \"eventName\": \"ConsoleLogin\",\n  \"eventTime\": \"2100-02-29T10:34:56Z\",\n  \"userIdentity\": {\n    \"type\": \"IAMUser\",\n    \"userName\": \"fixture-álîce\"\n  },\n  \"sourceIPAddress\": \"192.0.2.10\",\n  \"responseElements\": {\n    \"ConsoleLogin\": \"Success\"\n  },\n  \"additionalEventData\": {\n    \"MFAUsed\": \"Yes\"\n  }\n}\n",
+      "classified": false,
+      "expected": {},
+      "attributes": {},
+      "absent": [],
+      "sourceTimeUnixNano": null
+    },
+    {
+      "id": "invalid-calendar-54",
+      "preset": "security/cloudtrail-console-v1",
+      "body": "{\n  \"eventVersion\": \"1.08\",\n  \"eventSource\": \"signin.amazonaws.com\",\n  \"eventType\": \"AwsConsoleSignIn\",\n  \"eventName\": \"ConsoleLogin\",\n  \"eventTime\": \"2026-10-19T24:00:00Z\",\n  \"userIdentity\": {\n    \"type\": \"IAMUser\",\n    \"userName\": \"fixture-álîce\"\n  },\n  \"sourceIPAddress\": \"192.0.2.10\",\n  \"responseElements\": {\n    \"ConsoleLogin\": \"Success\"\n  },\n  \"additionalEventData\": {\n    \"MFAUsed\": \"Yes\"\n  }\n}\n",
+      "classified": false,
+      "expected": {},
+      "attributes": {},
+      "absent": [],
+      "sourceTimeUnixNano": null
+    },
+    {
+      "id": "invalid-calendar-55",
+      "preset": "security/cloudtrail-console-v1",
+      "body": "{\n  \"eventVersion\": \"1.08\",\n  \"eventSource\": \"signin.amazonaws.com\",\n  \"eventType\": \"AwsConsoleSignIn\",\n  \"eventName\": \"ConsoleLogin\",\n  \"eventTime\": \"2026-10-19T10:34:60Z\",\n  \"userIdentity\": {\n    \"type\": \"IAMUser\",\n    \"userName\": \"fixture-álîce\"\n  },\n  \"sourceIPAddress\": \"192.0.2.10\",\n  \"responseElements\": {\n    \"ConsoleLogin\": \"Success\"\n  },\n  \"additionalEventData\": {\n    \"MFAUsed\": \"Yes\"\n  }\n}\n",
+      "classified": false,
+      "expected": {},
+      "attributes": {},
+      "absent": [],
+      "sourceTimeUnixNano": null
+    },
+    {
+      "id": "invalid-calendar-56",
+      "preset": "security/suricata-verdict-v1",
+      "body": "{\n  \"timestamp\": \"2026-02-30T12:34:56.123456+0200\",\n  \"src_ip\": \"192.0.2.10\",\n  \"src_port\": 49152,\n  \"dest_ip\": \"198.51.100.53\",\n  \"dest_port\": 53,\n  \"proto\": \"UDP\",\n  \"event_type\": \"alert\",\n  \"alert\": {\n    \"action\": \"allowed\",\n    \"signature\": \"Synthetic test verdict\"\n  },\n  \"verdict\": {\n    \"action\": \"drop\"\n  }\n}\n",
+      "classified": false,
+      "expected": {},
+      "attributes": {},
+      "absent": [],
+      "sourceTimeUnixNano": null
+    },
+    {
+      "id": "invalid-calendar-57",
+      "preset": "security/suricata-verdict-v1",
+      "body": "{\n  \"timestamp\": \"2026-10-19T12:34:56.123456+1460\",\n  \"src_ip\": \"192.0.2.10\",\n  \"src_port\": 49152,\n  \"dest_ip\": \"198.51.100.53\",\n  \"dest_port\": 53,\n  \"proto\": \"UDP\",\n  \"event_type\": \"alert\",\n  \"alert\": {\n    \"action\": \"allowed\",\n    \"signature\": \"Synthetic test verdict\"\n  },\n  \"verdict\": {\n    \"action\": \"drop\"\n  }\n}\n",
+      "classified": false,
+      "expected": {},
+      "attributes": {},
+      "absent": [],
+      "sourceTimeUnixNano": null
+    },
+    {
+      "id": "invalid-calendar-58",
+      "preset": "security/suricata-verdict-v1",
+      "body": "{\n  \"timestamp\": \"9999-10-19T12:34:56.123456+0200\",\n  \"src_ip\": \"192.0.2.10\",\n  \"src_port\": 49152,\n  \"dest_ip\": \"198.51.100.53\",\n  \"dest_port\": 53,\n  \"proto\": \"UDP\",\n  \"event_type\": \"alert\",\n  \"alert\": {\n    \"action\": \"allowed\",\n    \"signature\": \"Synthetic test verdict\"\n  },\n  \"verdict\": {\n    \"action\": \"drop\"\n  }\n}\n",
+      "classified": false,
+      "expected": {},
+      "attributes": {},
+      "absent": [],
+      "sourceTimeUnixNano": null
+    },
+    {
+      "id": "auth-leap-century",
+      "preset": "security/cloudtrail-console-v1",
+      "body": "{\n  \"eventVersion\": \"1.08\",\n  \"eventSource\": \"signin.amazonaws.com\",\n  \"eventType\": \"AwsConsoleSignIn\",\n  \"eventName\": \"ConsoleLogin\",\n  \"eventTime\": \"2000-02-29T23:59:59Z\",\n  \"userIdentity\": {\n    \"type\": \"IAMUser\",\n    \"userName\": \"fixture-álîce\"\n  },\n  \"sourceIPAddress\": \"192.0.2.10\",\n  \"responseElements\": {\n    \"ConsoleLogin\": \"Success\"\n  },\n  \"additionalEventData\": {\n    \"MFAUsed\": \"Yes\"\n  }\n}\n",
+      "classified": true,
+      "expected": {
+        "user.name": "fixture-álîce",
+        "source.ip": "192.0.2.10",
+        "event.category": [
+          "authentication"
+        ],
+        "event.action": "ConsoleLogin",
+        "event.outcome": "success",
+        "ocsf": {
+          "class_uid": 3002,
+          "category_uid": 3,
+          "activity_id": 1,
+          "type_uid": 300201,
+          "status_id": 1,
+          "severity_id": 0,
+          "time": 951868799000,
+          "user": {
+            "name": "fixture-álîce"
+          }
+        }
+      },
+      "attributes": {},
+      "absent": [],
+      "sourceTimeUnixNano": "951868799000000000"
+    },
+    {
+      "id": "auth-leap-year",
+      "preset": "security/cloudtrail-console-v1",
+      "body": "{\n  \"eventVersion\": \"1.08\",\n  \"eventSource\": \"signin.amazonaws.com\",\n  \"eventType\": \"AwsConsoleSignIn\",\n  \"eventName\": \"ConsoleLogin\",\n  \"eventTime\": \"2024-02-29T00:00:00Z\",\n  \"userIdentity\": {\n    \"type\": \"IAMUser\",\n    \"userName\": \"fixture-álîce\"\n  },\n  \"sourceIPAddress\": \"192.0.2.10\",\n  \"responseElements\": {\n    \"ConsoleLogin\": \"Success\"\n  },\n  \"additionalEventData\": {\n    \"MFAUsed\": \"Yes\"\n  }\n}\n",
+      "classified": true,
+      "expected": {
+        "user.name": "fixture-álîce",
+        "source.ip": "192.0.2.10",
+        "event.category": [
+          "authentication"
+        ],
+        "event.action": "ConsoleLogin",
+        "event.outcome": "success",
+        "ocsf": {
+          "class_uid": 3002,
+          "category_uid": 3,
+          "activity_id": 1,
+          "type_uid": 300201,
+          "status_id": 1,
+          "severity_id": 0,
+          "time": 1709164800000,
+          "user": {
+            "name": "fixture-álîce"
+          }
+        }
+      },
+      "attributes": {},
+      "absent": [],
+      "sourceTimeUnixNano": "1709164800000000000"
+    },
+    {
+      "id": "firewall-nanoseconds",
+      "preset": "security/suricata-verdict-v1",
+      "body": "{\n  \"timestamp\": \"2026-10-19T05:04:56.123456789-0530\",\n  \"src_ip\": \"192.0.2.10\",\n  \"src_port\": 49152,\n  \"dest_ip\": \"198.51.100.53\",\n  \"dest_port\": 53,\n  \"proto\": \"UDP\",\n  \"event_type\": \"alert\",\n  \"alert\": {\n    \"action\": \"allowed\",\n    \"signature\": \"Synthetic test verdict\"\n  },\n  \"verdict\": {\n    \"action\": \"drop\"\n  }\n}\n",
+      "classified": true,
+      "expected": {
+        "source.ip": "192.0.2.10",
+        "destination.ip": "198.51.100.53",
+        "source.port": 49152,
+        "destination.port": 53,
+        "network.transport": "udp",
+        "event.action": "drop",
+        "event.type": [
+          "denied"
+        ],
+        "ocsf": {
+          "class_uid": 4001,
+          "category_uid": 4,
+          "activity_id": 6,
+          "type_uid": 400106,
+          "action_id": 2,
+          "severity_id": 0,
+          "time": 1792406096123,
+          "is_src_dst_assignment_known": false
+        }
+      },
+      "attributes": {},
+      "absent": [
+        "event.outcome"
+      ],
+      "sourceTimeUnixNano": "1792406096123456789"
+    },
+    {
+      "id": "firewall-tenth-second",
+      "preset": "security/suricata-verdict-v1",
+      "body": "{\n  \"timestamp\": \"2026-10-19T12:34:56.1+0200\",\n  \"src_ip\": \"192.0.2.10\",\n  \"src_port\": 49152,\n  \"dest_ip\": \"198.51.100.53\",\n  \"dest_port\": 53,\n  \"proto\": \"UDP\",\n  \"event_type\": \"alert\",\n  \"alert\": {\n    \"action\": \"allowed\",\n    \"signature\": \"Synthetic test verdict\"\n  },\n  \"verdict\": {\n    \"action\": \"drop\"\n  }\n}\n",
+      "classified": true,
+      "expected": {
+        "source.ip": "192.0.2.10",
+        "destination.ip": "198.51.100.53",
+        "source.port": 49152,
+        "destination.port": 53,
+        "network.transport": "udp",
+        "event.action": "drop",
+        "event.type": [
+          "denied"
+        ],
+        "ocsf": {
+          "class_uid": 4001,
+          "category_uid": 4,
+          "activity_id": 6,
+          "type_uid": 400106,
+          "action_id": 2,
+          "severity_id": 0,
+          "time": 1792406096100,
+          "is_src_dst_assignment_known": false
+        }
+      },
+      "attributes": {},
+      "absent": [
+        "event.outcome"
+      ],
+      "sourceTimeUnixNano": "1792406096100000000"
+    },
+    {
+      "id": "dns-maximum-offset",
+      "preset": "security/suricata-dns-v1",
+      "body": "{\n  \"timestamp\": \"2026-10-20T00:34:56.123456+1400\",\n  \"src_ip\": \"192.0.2.10\",\n  \"src_port\": 49152,\n  \"dest_ip\": \"198.51.100.53\",\n  \"dest_port\": 53,\n  \"proto\": \"UDP\",\n  \"event_type\": \"dns\",\n  \"dns\": {\n    \"type\": \"query\",\n    \"id\": 16000,\n    \"rrname\": \"fixture.example\",\n    \"rrtype\": \"A\"\n  }\n}\n",
+      "classified": true,
+      "expected": {
+        "dns.id": "16000",
+        "dns.type": "query",
+        "dns.question.name": "fixture.example",
+        "dns.question.type": "A",
+        "network.protocol": "dns",
+        "ocsf": {
+          "class_uid": 4003,
+          "category_uid": 4,
+          "activity_id": 1,
+          "type_uid": 400301,
+          "severity_id": 0,
+          "time": 1792406096123,
+          "query": {
+            "hostname": "fixture.example",
+            "type": "A"
+          },
+          "src_endpoint": {
+            "ip": "192.0.2.10",
+            "port": 49152
+          },
+          "dst_endpoint": {
+            "ip": "198.51.100.53",
+            "port": 53
+          }
+        }
+      },
+      "attributes": {},
+      "absent": [
+        "event.outcome",
+        "dns.response_code"
+      ],
+      "sourceTimeUnixNano": "1792406096123456000"
+    },
+    {
+      "id": "dns-invalid-question-name-0",
+      "preset": "security/suricata-dns-v1",
+      "body": "{\n  \"timestamp\": \"2026-10-19T12:34:56.123456+0200\",\n  \"src_ip\": \"192.0.2.10\",\n  \"src_port\": 49152,\n  \"dest_ip\": \"198.51.100.53\",\n  \"dest_port\": 53,\n  \"proto\": \"UDP\",\n  \"event_type\": \"dns\",\n  \"dns\": {\n    \"type\": \"query\",\n    \"id\": 16000,\n    \"rrname\": \"   \",\n    \"rrtype\": \"A\"\n  }\n}\n",
+      "classified": false,
+      "expected": {},
+      "attributes": {},
+      "absent": [
+        "event.outcome",
+        "dns.response_code"
+      ],
+      "sourceTimeUnixNano": null
+    },
+    {
+      "id": "dns-invalid-question-name-1",
+      "preset": "security/suricata-dns-v1",
+      "body": "{\n  \"timestamp\": \"2026-10-19T12:34:56.123456+0200\",\n  \"src_ip\": \"192.0.2.10\",\n  \"src_port\": 49152,\n  \"dest_ip\": \"198.51.100.53\",\n  \"dest_port\": 53,\n  \"proto\": \"UDP\",\n  \"event_type\": \"dns\",\n  \"dns\": {\n    \"type\": \"query\",\n    \"id\": 16000,\n    \"rrname\": \"bad..example\",\n    \"rrtype\": \"A\"\n  }\n}\n",
+      "classified": false,
+      "expected": {},
+      "attributes": {},
+      "absent": [
+        "event.outcome",
+        "dns.response_code"
+      ],
+      "sourceTimeUnixNano": null
+    },
+    {
+      "id": "dns-invalid-question-name-2",
+      "preset": "security/suricata-dns-v1",
+      "body": "{\n  \"timestamp\": \"2026-10-19T12:34:56.123456+0200\",\n  \"src_ip\": \"192.0.2.10\",\n  \"src_port\": 49152,\n  \"dest_ip\": \"198.51.100.53\",\n  \"dest_port\": 53,\n  \"proto\": \"UDP\",\n  \"event_type\": \"dns\",\n  \"dns\": {\n    \"type\": \"query\",\n    \"id\": 16000,\n    \"rrname\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.example\",\n    \"rrtype\": \"A\"\n  }\n}\n",
+      "classified": false,
+      "expected": {},
+      "attributes": {},
+      "absent": [
+        "event.outcome",
+        "dns.response_code"
+      ],
+      "sourceTimeUnixNano": null
+    }
+  ]
+}

@@ -1,0 +1,53 @@
+name: Bug report
+description: Report a reproducible ClickSec problem using synthetic data.
+title: '[Bug]: '
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not publish vulnerabilities, credentials, private hosts, or real telemetry.
+        Follow SECURITY.md for security concerns. Use synthetic data and redact logs.
+  - type: input
+    id: version
+    attributes:
+      label: Version or source revision
+      description:
+        Include the exact commit and image identity when known; package 2.0.0
+        alone is insufficient.
+    validations:
+      required: true
+  - type: textarea
+    id: deployment
+    attributes:
+      label: Deployment
+      description:
+        Describe the profile, operating system, Docker/Compose versions, and
+        relevant non-secret settings.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
+      description: Provide a minimal reproduction with synthetic data.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Redacted logs or screenshots
+      description:
+        Remove keys, cookies, passwords, hostnames, identifiers, and real
+        telemetry. State if no logs were captured.

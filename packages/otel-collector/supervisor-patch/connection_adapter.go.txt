@@ -1,0 +1,290 @@
+// Copyright S6 Studios
+// SPDX-License-Identifier: AGPL-3.0-only
+package supervisor
+
+import (
+	"context"
+	"errors"
+	"strings"
+
+	"github.com/open-telemetry/opamp-go/protobufs"
+	"go.opentelemetry.io/collector/config/configopaque"
+	"go.uber.org/zap"
+	"google.golang.org/protobuf/proto"
+
+	"github.com/open-telemetry/opentelemetry-collector-contrib/cmd/opampsupervisor/supervisor/config"
+)
+
+func (s *Supervisor) clicksecCandidate(settings *protobufs.OpAMPConnectionSettings) (config.OpAMPServer, error) {
+	candidate := s.config.Server
+	candidate.Headers = candidate.Headers.Clone()
+	clicksecStripRootHeader(candidate.Headers)
+	clean, control, err := clicksecRootOffer(settings)
+	if err != nil {
+		return candidate, err
+	}
+	if clean == nil {
+		return candidate, errors.New("ClickSec connection offer is empty")
+	}
+	settings = clean
+	if control != nil && !s.config.ClicksecCertificates {
+		return candidate, errors.New("ClickSec root rollover requires certificate mode")
+	}
+	if settings.DestinationEndpoint != "" {
+		candidate.Endpoint = settings.DestinationEndpoint
+	}
+	if err := clicksecValidateConnectionEndpoint(s.config.Server.Endpoint, candidate.Endpoint); err != nil {
+		return candidate, err
+	}
+	if settings.Headers != nil {
+		if len(settings.Headers.Headers) > 32 {
+			return candidate, errors.New("ClickSec connection offer headers exceed limit")
+		}
+		for _, header := range settings.Headers.Headers {
+			if len(header.Key) == 0 || len(header.Key) > 128 || len(header.Value) > 8192 || strings.ContainsAny(header.Key+header.Value, "\r\n\x00") {
+				return candidate, errors.New("ClickSec connection offer header is invalid")
+			}
+		}
+		candidate.Headers = s.getHeadersFromSettings(settings.Headers)
+	}
+	if settings.Tls != nil {
+		if settings.Tls.InsecureSkipVerify {
+			return candidate, errors.New("ClickSec connection offer cannot disable server verification")
+		}
+		candidate.TLS.Insecure = false
+		candidate.TLS.InsecureSkipVerify = false
+		if settings.Tls.CaPemContents != "" {
+			candidate.TLS.CAFile = ""
+			candidate.TLS.CAPem = configopaque.String(settings.Tls.CaPemContents)
+		}
+		candidate.TLS.IncludeSystemCACertsPool = settings.Tls.IncludeSystemCaCertsPool
+		if settings.Tls.MinVersion != "" {
+			candidate.TLS.MinVersion = settings.Tls.MinVersion
+		}
+		if settings.Tls.MaxVersion != "" {
+			candidate.TLS.MaxVersion = settings.Tls.MaxVersion
+		}
+		if len(settings.Tls.CipherSuites) > 0 {
+			candidate.TLS.CipherSuites = append([]string(nil), settings.Tls.CipherSuites...)
+		}
+	}
+	if settings.Certificate != nil {
+		if len(settings.Certificate.Cert) == 0 {
+			return candidate, errors.New("ClickSec client certificate offer is empty")
+		}
+		key := string(settings.Certificate.PrivateKey)
+		if control != nil {
+			request, err := clicksecPendingCSRIssuer(s.clicksecRootCSRPath(control), s.clicksecInstance(), control)
+			if err != nil {
+				return candidate, errors.New("ClickSec rollover certificate has no owned pending request")
+			}
+			if key != "" && key != request.Key && key != string(candidate.TLS.KeyPem) {
+				return candidate, errors.New("ClickSec rollover certificate supplied an unowned key")
+			}
+			key = request.Key
+			if _, err := clicksecValidateClientCertificate(string(settings.Certificate.Cert), key); err != nil {
+				// The first control offer may still contain the exact currently
+				// accepted leaf while its new-generation CSR is being requested.
+				currentKey := string(candidate.TLS.KeyPem)
+				current := clicksecRootLeafDigest(string(candidate.TLS.CertPem), currentKey)
+				if current == "" || clicksecRootLeafDigest(string(settings.Certificate.Cert), currentKey) != current {
+					return candidate, errors.New("ClickSec rollover certificate is neither pending nor current")
+				}
+				key = currentKey
+			}
+		}
+		if key == "" {
+			request, err := clicksecPendingCSR(s.clicksecCSRPath(), s.clicksecInstance())
+			if err != nil {
+				return candidate, errors.New("ClickSec certificate offer has no owned pending CSR")
+			}
+			key = request.Key
+			// A repeated accepted offer can use the existing private key after restart.
+			if _, err := clicksecValidateClientCertificate(string(settings.Certificate.Cert), key); err != nil {
+				key = string(candidate.TLS.KeyPem)
+			}
+		}
+		certificate := string(settings.Certificate.Cert)
+		if len(settings.Certificate.CaCert) > 0 {
+			certificate += "\n" + string(settings.Certificate.CaCert)
+		}
+		leaf, err := clicksecValidateClientCertificate(certificate, key)
+		if err != nil || (s.config.ClicksecCertificates && leaf.Subject.CommonName != "clicksec-instance-"+s.clicksecInstance()) {
+			return candidate, errors.New("ClickSec client certificate does not match this agent")
+		}
+		candidate.TLS.CertFile, candidate.TLS.KeyFile = "", ""
+		candidate.TLS.CertPem, candidate.TLS.KeyPem = configopaque.String(certificate), configopaque.String(key)
+		// certificate.ca_cert is a CLIENT chain, never a server trust anchor.
+	}
+	if s.config.ClicksecCertificates {
+		if err := clicksecValidateCertificateConnection(candidate.Endpoint, candidate.TLS.Insecure, candidate.TLS.InsecureSkipVerify); err != nil {
+			return candidate, err
+		}
+	}
+	if err := candidate.Validate(); err != nil {
+		return candidate, errors.New("ClickSec connection offer failed validation")
+	}
+	if _, err := candidate.TLS.LoadTLSConfig(s.runCtx); err != nil {
+		return candidate, errors.New("ClickSec connection offer TLS failed validation")
+	}
+	if control != nil {
+		s.clicksecRootRequested.Store(control)
+	}
+	return candidate, nil
+}
+
+func (s *Supervisor) applyClicksecConnection(settings *protobufs.OpAMPConnectionSettings) error {
+	return s.applyClicksecOfferedConnection(settings, "", nil)
+}
+
+func (s *Supervisor) applyClicksecOfferedConnection(settings *protobufs.OpAMPConnectionSettings, hash string, proof *clicksecRootClientProof) error {
+	s.clicksecConnectionMu.Lock()
+	defer s.clicksecConnectionMu.Unlock()
+	if proof != nil && s.clicksecRootProof.Load() != proof {
+		return errors.New("ClickSec connection offer belongs to a retired client")
+	}
+	if settings == nil {
+		return nil
+	}
+	if !s.config.Capabilities.AcceptsOpAMPConnectionSettings {
+		return errors.New("ClickSec connection settings are not enabled")
+	}
+	if settings.HeartbeatIntervalSeconds > 300 {
+		return errors.New("ClickSec connection offer heartbeat exceeds limit")
+	}
+	_, control, err := clicksecRootOffer(settings)
+	if err != nil {
+		return err
+	}
+	if control != nil && !clicksecRootDigest.MatchString(hash) {
+		return errors.New("ClickSec rollover offer is unpaired")
+	}
+	if err := clicksecRootAdvance(s.clicksecRootState.History, control, hash); err != nil {
+		return err
+	}
+	oldRoot, oldRequested := s.clicksecRootState, s.clicksecRootRequested.Load()
+	candidate, err := s.clicksecCandidate(settings)
+	if err != nil {
+		return err
+	}
+	old, heartbeat := s.config.Server, s.heartbeatIntervalSeconds
+	newHeartbeat := heartbeat
+	if settings.HeartbeatIntervalSeconds != 0 {
+		newHeartbeat = settings.HeartbeatIntervalSeconds
+	}
+	snapshot := clicksecSnapshot(candidate, newHeartbeat)
+	rootReceipt, err := clicksecRootReceiptFor(control, hash, snapshot)
+	if err != nil {
+		s.clicksecRootRequested.Store(oldRequested)
+		return err
+	}
+	s.clicksecRootState.Candidate = rootReceipt
+	s.clicksecRootState.CandidateIssued = oldRoot.Issued
+	if control != nil && settings.Certificate != nil {
+		generation := control.RequestedIssuerGeneration
+		if oldRoot.Issued != nil && oldRoot.Issued.OperationID == control.OperationID && generation < oldRoot.Issued.Generation {
+			s.clicksecRootState = oldRoot
+			s.clicksecRootRequested.Store(oldRequested)
+			return errors.New("ClickSec rollover certificate generation regressed")
+		}
+		request, requestErr := clicksecPendingCSRIssuer(s.clicksecRootCSRPath(control), s.clicksecInstance(), control)
+		if requestErr != nil {
+			s.clicksecRootState = oldRoot
+			s.clicksecRootRequested.Store(oldRequested)
+			return requestErr
+		}
+		if request.Key == string(candidate.TLS.KeyPem) {
+			s.clicksecRootState.CandidateIssued = &clicksecRootIssued{OperationID: control.OperationID, PolicyDigest: control.PolicyDigest, Generation: generation, LeafDigest: clicksecRootLeafDigest(string(candidate.TLS.CertPem), string(candidate.TLS.KeyPem))}
+		}
+	}
+	// Persist candidate and previous credentials before disconnecting or exposing
+	// the candidate to a server that may immediately retire the previous identity.
+	if err := s.clicksecWriteConnection(clicksecSnapshot(old, heartbeat), &snapshot); err != nil {
+		s.clicksecRootState = oldRoot
+		s.clicksecRootRequested.Store(oldRequested)
+		return err
+	}
+	if err := s.stopOpAMPClient(); err != nil {
+		return errors.New("ClickSec cannot stop previous OpAMP connection")
+	}
+	s.config.Server, s.heartbeatIntervalSeconds = candidate, newHeartbeat
+	err = s.clicksecStartConfirmed()
+	if err == nil {
+		s.clicksecRootState.Active = rootReceipt
+		s.clicksecRootState.Issued = s.clicksecRootState.CandidateIssued
+		s.clicksecRootState.Candidate, s.clicksecRootState.CandidateIssued = nil, nil
+		if rootReceipt != nil {
+			s.clicksecRootState.History = rootReceipt
+		}
+		err = s.saveClicksecConnection()
+	}
+	if err == nil {
+		if current := s.clicksecRootProof.Load(); current != nil {
+			current.allowReceipt.Store(true)
+		}
+		s.clicksecPublishRootReceipt(s.clicksecRootProof.Load())
+		return nil
+	}
+	_ = s.stopOpAMPClient()
+	s.config.Server, s.heartbeatIntervalSeconds = old, heartbeat
+	s.clicksecRootState = oldRoot
+	s.clicksecRootRequested.Store(oldRequested)
+	if recoveryErr := s.clicksecStartConfirmed(); recoveryErr != nil {
+		return errors.New("ClickSec prior OpAMP connection recovery remains unacknowledged")
+	}
+	if recoveryErr := s.saveClicksecConnection(); recoveryErr != nil {
+		return recoveryErr
+	}
+	// A failed candidate never publishes a receipt during rollback.
+	s.clicksecRootPublished.Store(nil)
+	return err
+}
+
+func (s *Supervisor) clicksecRunWorker(work func()) {
+	s.clicksecWorkerMu.Lock()
+	defer s.clicksecWorkerMu.Unlock()
+	if s.clicksecStopping {
+		return
+	}
+	s.clicksecWorkers.Add(1)
+	go func() { defer s.clicksecWorkers.Done(); work() }()
+}
+
+func (s *Supervisor) clicksecStopWorkers() {
+	s.clicksecWorkerMu.Lock()
+	s.clicksecStopping = true
+	s.clicksecWorkerMu.Unlock()
+	s.clicksecWorkers.Wait()
+}
+
+func (s *Supervisor) clicksecAcceptConnection(_ context.Context, settings *protobufs.OpAMPConnectionSettings) error {
+	return s.clicksecAcceptOfferedConnection(context.Background(), settings, "", nil)
+}
+
+func (s *Supervisor) clicksecAcceptOfferedConnection(_ context.Context, settings *protobufs.OpAMPConnectionSettings, hash string, proof *clicksecRootClientProof) error {
+	// opamp-go invokes this on its receive loop; stopping that loop synchronously
+	// deadlocks. We do not advertise ReportsConnectionSettingsStatus, so a queued
+	// offer is never a claimed APPLIED receipt. The API requires a verified TLS
+	// reconnect with the issued fingerprint for acceptance.
+	if proof != nil && s.clicksecRootProof.Load() != proof {
+		return errors.New("ClickSec connection offer came from a retired client")
+	}
+	clean, control, err := clicksecRootOffer(settings)
+	if err != nil {
+		return err
+	}
+	if control != nil && !clicksecRootDigest.MatchString(hash) {
+		return errors.New("ClickSec root rollover offer has no exact hash")
+	}
+	// Keep the validated control in the cloned offer for the serialized worker;
+	// it is stripped before constructing the candidate's outbound HTTP headers.
+	if settings != nil {
+		clean = proto.Clone(settings).(*protobufs.OpAMPConnectionSettings)
+	}
+	s.clicksecRunWorker(func() {
+		if err := s.applyClicksecOfferedConnection(clean, hash, proof); err != nil {
+			s.telemetrySettings.Logger.Error("ClickSec connection offer refused", zap.Error(err))
+		}
+	})
+	return nil
+}

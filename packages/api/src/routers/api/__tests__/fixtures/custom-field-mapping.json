@@ -1,0 +1,10 @@
+{
+  "description": "Synthetic custom event; fixture transport only, not ingestion proof.",
+  "origin": "my-fw-01",
+  "format": "my:firewall:v1",
+  "eventTime": "2026-10-19T10:15:00.123456789Z",
+  "ingestTime": "2026-10-19T11:15:00.000000000Z",
+  "normalizedMessage": "Firewall denied a connection",
+  "originalBase64": "ICA8MTM0PjEgMjAyNi0xMC0xOVQxMDoxNTowMC4xMjM0NTY3ODlaIG15LWZ3LTAxIGZpcmV3YWxsIC0gLSBhY3Rpb249ZGVueSBzcmM9MTkyLjAuMi4xNyBjYWbDqVxwYXRoDQogZGV0YWlsPXN5bnRoZXRpYwl0cmFpbGluZyAgCg==",
+  "originalSHA256": "d81ae7d3706d127f721cacba8d510ca02ce68b52c0313b28e828a9e489085e95"
+}

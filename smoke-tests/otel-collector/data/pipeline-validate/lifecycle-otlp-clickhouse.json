@@ -1,0 +1,15 @@
+{
+  "id": "lifecycle-otlp-clickhouse",
+  "mode": "delivery",
+  "definition": {
+    "schemaVersion": 1,
+    "version": 1,
+    "name": "Lifecycle OTLP to ClickHouse",
+    "enabled": true,
+    "target": { "role": "gateway" },
+    "sources": [{ "name": "otlp-in", "kind": "otlp" }],
+    "processors": [{ "preset": "ecs/base-v1" }],
+    "routes": [{ "from": "otlp-in", "to": "clickhouse" }],
+    "destinations": [{ "name": "clickhouse", "kind": "clickhouse-team" }]
+  }
+}

@@ -1,0 +1,16 @@
+<!--
+  Test stacks only (docker-compose.ci.yml and packages/app/tests/e2e). The
+  bounded test launcher, scripts/test-environment.py, caps every test
+  container at 512 PIDs. ClickHouse 26.5 defaults background_schedule_pool_size
+  to 512 and starts about 670 threads, so under that cap it aborts at startup
+  with "Couldn't get 512 threads from global thread pool". These sizes bring a
+  test server to about 120 threads. Deployed configurations do not load this
+  file.
+-->
+<clickhouse>
+    <background_schedule_pool_size>16</background_schedule_pool_size>
+    <background_buffer_flush_schedule_pool_size>4</background_buffer_flush_schedule_pool_size>
+    <background_message_broker_schedule_pool_size>4</background_message_broker_schedule_pool_size>
+    <background_distributed_schedule_pool_size>4</background_distributed_schedule_pool_size>
+    <max_thread_pool_size>256</max_thread_pool_size>
+</clickhouse>

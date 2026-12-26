@@ -1,0 +1,34 @@
+.pageForm {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.toolbar {
+  flex: 1;
+  min-width: 0;
+}
+
+@media (width <= 700px) {
+  .toolbar.toolbar {
+    flex-wrap: wrap;
+    padding-block: 8px;
+  }
+
+  /* The filter gets a line of its own. */
+  .toolbar > :nth-child(2) {
+    flex-basis: 100%;
+  }
+}
+
+.sessionCard {
+  &:hover {
+    .emailText {
+      color: var(--color-text-brand);
+    }
+  }
+}
+
+.emailText {
+  transition: color 0.2s ease;
+}

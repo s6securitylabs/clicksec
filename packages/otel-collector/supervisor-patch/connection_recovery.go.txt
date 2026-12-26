@@ -1,0 +1,291 @@
+// Copyright S6 Studios
+// SPDX-License-Identifier: AGPL-3.0-only
+package supervisor
+
+import (
+	"encoding/json"
+	"errors"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/open-telemetry/opentelemetry-collector-contrib/cmd/opampsupervisor/supervisor/config"
+	"go.opentelemetry.io/collector/config/configopaque"
+	"go.opentelemetry.io/collector/config/configtls"
+)
+
+// Extension authentication remains owned by startup configuration. A zero
+// component.ID marshals to an empty string that cannot be unmarshaled, so the
+// private snapshot admits only the actual mutable endpoint/header/TLS fields.
+type clicksecStoredEndpoint struct {
+	Endpoint string
+	Headers  http.Header
+	TLS      clicksecStoredTLS
+}
+
+// clicksecStoredTLS fixes the names, order and value format of the TLS settings
+// in the private state file. A root receipt holds a digest of this JSON, so any
+// change here makes an updated supervisor refuse the state its predecessor
+// wrote. The layout is the one Collector 0.155.0 produced. Upstream has since
+// reordered configtls.ClientConfig, so that type must not be stored directly.
+type clicksecStoredTLS struct {
+	CAFile                      string
+	CAPem                       configopaque.String
+	IncludeSystemCACertsPool    bool
+	CertFile                    string
+	CertPem                     configopaque.String
+	KeyFile                     string
+	KeyPem                      configopaque.String
+	MinVersion                  string
+	MaxVersion                  string
+	CipherSuites                []string
+	IncludeInsecureCipherSuites bool
+	ReloadInterval              time.Duration
+	CurvePreferences            []string
+	TPMConfig                   clicksecStoredTPM
+	Insecure                    bool
+	InsecureSkipVerify          bool
+	ServerName                  string
+}
+type clicksecStoredTPM struct {
+	Enabled   bool
+	Path      string
+	OwnerAuth string
+	Auth      string
+}
+
+func clicksecStoreTLS(tls configtls.ClientConfig) clicksecStoredTLS {
+	return clicksecStoredTLS{
+		CAFile: tls.CAFile, CAPem: tls.CAPem, IncludeSystemCACertsPool: tls.IncludeSystemCACertsPool,
+		CertFile: tls.CertFile, CertPem: tls.CertPem, KeyFile: tls.KeyFile, KeyPem: tls.KeyPem,
+		MinVersion: tls.MinVersion, MaxVersion: tls.MaxVersion, CipherSuites: tls.CipherSuites,
+		IncludeInsecureCipherSuites: tls.IncludeInsecureCipherSuites, ReloadInterval: tls.ReloadInterval,
+		CurvePreferences: tls.CurvePreferences,
+		TPMConfig:        clicksecStoredTPM{Enabled: tls.TPMConfig.Enabled, Path: tls.TPMConfig.Path, OwnerAuth: string(tls.TPMConfig.OwnerAuth), Auth: string(tls.TPMConfig.Auth)},
+		Insecure:         tls.Insecure, InsecureSkipVerify: tls.InsecureSkipVerify, ServerName: tls.ServerName,
+	}
+}
+
+func (stored clicksecStoredTLS) config() configtls.ClientConfig {
+	return configtls.ClientConfig{
+		Config: configtls.Config{
+			CAFile: stored.CAFile, CAPem: stored.CAPem, IncludeSystemCACertsPool: stored.IncludeSystemCACertsPool,
+			CertFile: stored.CertFile, CertPem: stored.CertPem, KeyFile: stored.KeyFile, KeyPem: stored.KeyPem,
+			MinVersion: stored.MinVersion, MaxVersion: stored.MaxVersion, CipherSuites: stored.CipherSuites,
+			IncludeInsecureCipherSuites: stored.IncludeInsecureCipherSuites, ReloadInterval: stored.ReloadInterval,
+			CurvePreferences: stored.CurvePreferences,
+			TPMConfig:        configtls.TPMConfig{Enabled: stored.TPMConfig.Enabled, Path: stored.TPMConfig.Path, OwnerAuth: configopaque.String(stored.TPMConfig.OwnerAuth), Auth: configopaque.String(stored.TPMConfig.Auth)},
+		},
+		Insecure: stored.Insecure, InsecureSkipVerify: stored.InsecureSkipVerify, ServerName: stored.ServerName,
+	}
+}
+type clicksecStoredServer struct {
+	Server      clicksecStoredEndpoint `json:"server"`
+	CA          string                 `json:"ca"`
+	Certificate string                 `json:"certificate"`
+	Key         string                 `json:"key"`
+	Heartbeat   uint64                 `json:"heartbeat"`
+}
+type clicksecStoredConnection struct {
+	Version   int                    `json:"version"`
+	Instance  string                 `json:"instance"`
+	Active    clicksecStoredServer   `json:"active"`
+	Candidate *clicksecStoredServer  `json:"candidate,omitempty"`
+	Root      *clicksecRootPersisted `json:"root,omitempty"`
+}
+
+func (s *Supervisor) clicksecConnectionPath() string {
+	return filepath.Join(s.config.Storage.Directory, "clicksec_connection.json")
+}
+func (s *Supervisor) clicksecCSRPath() string {
+	return filepath.Join(s.config.Storage.Directory, "clicksec_csr.json")
+}
+func (s *Supervisor) clicksecInstance() string {
+	return strings.ReplaceAll(s.persistentState.InstanceID.String(), "-", "")
+}
+
+// configopaque prints [REDACTED]. These unredacted fields are serialized ONLY
+// into the bounded owned 0600 state file, never telemetry or runtime evidence.
+func clicksecSnapshot(server config.OpAMPServer, heartbeat uint64) clicksecStoredServer {
+	endpoint := clicksecStoredEndpoint{Endpoint: server.Endpoint, Headers: server.Headers.Clone(), TLS: clicksecStoreTLS(server.TLS)}
+	return clicksecStoredServer{Server: endpoint, CA: string(server.TLS.CAPem), Certificate: string(server.TLS.CertPem), Key: string(server.TLS.KeyPem), Heartbeat: heartbeat}
+}
+func (s *Supervisor) clicksecRestore(snapshot clicksecStoredServer) (config.OpAMPServer, error) {
+	server := config.OpAMPServer{Endpoint: snapshot.Server.Endpoint, Headers: snapshot.Server.Headers.Clone(), TLS: snapshot.Server.TLS.config(), Auth: s.config.Server.Auth}
+	if err := clicksecValidateConnectionEndpoint(s.config.Server.Endpoint, server.Endpoint); err != nil {
+		return server, err
+	}
+	if s.config.ClicksecCertificates {
+		if err := clicksecValidateCertificateConnection(server.Endpoint, server.TLS.Insecure, server.TLS.InsecureSkipVerify); err != nil {
+			return server, err
+		}
+	}
+	server.TLS.CAPem = configopaque.String(snapshot.CA)
+	server.TLS.CertPem = configopaque.String(snapshot.Certificate)
+	server.TLS.KeyPem = configopaque.String(snapshot.Key)
+	if snapshot.Heartbeat > 300 {
+		return server, errors.New("ClickSec persisted heartbeat is invalid")
+	}
+	if err := server.Validate(); err != nil {
+		return server, errors.New("ClickSec persisted connection is invalid")
+	}
+	if _, err := server.TLS.LoadTLSConfig(s.runCtx); err != nil {
+		return server, errors.New("ClickSec persisted TLS state is invalid")
+	}
+	return server, nil
+}
+func (s *Supervisor) loadClicksecConnection() error {
+	s.clicksecRootPublished.Store(nil)
+	if s.config.ClicksecCertificates {
+		if !s.config.Capabilities.AcceptsOpAMPConnectionSettings {
+			return errors.New("ClickSec certificates require connection settings")
+		}
+		if err := clicksecValidateCertificateConnection(s.config.Server.Endpoint, s.config.Server.TLS.Insecure, s.config.Server.TLS.InsecureSkipVerify); err != nil {
+			return err
+		}
+	}
+	if !s.config.Capabilities.AcceptsOpAMPConnectionSettings {
+		return nil
+	}
+	if s.config.ClicksecCertificates {
+		if err := clicksecPrivateDirectory(s.clicksecConnectionPath()); err != nil {
+			return err
+		}
+	}
+	// Legacy supervisors with no private connection file remain usable. An offer
+	// is refused until its durable directory passes the stronger private boundary.
+	if _, err := os.Lstat(s.clicksecConnectionPath()); errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	data, err := clicksecReadPrivate(s.clicksecConnectionPath())
+	if err != nil {
+		return err
+	}
+	var state clicksecStoredConnection
+	if err := clicksecDecodePrivate(data, &state); err != nil {
+		return err
+	}
+	if (state.Version != 1 && state.Version != 2) || state.Instance != s.clicksecInstance() || (state.Version == 1 && state.Root != nil) || (state.Version == 2 && state.Root == nil) {
+		return errors.New("ClickSec persisted connection identity is invalid")
+	}
+	if state.Root != nil {
+		if !s.config.ClicksecCertificates {
+			return errors.New("ClickSec persisted rollover requires certificate mode")
+		}
+		if err := clicksecValidateRootState(*state.Root, state.Active, state.Candidate); err != nil {
+			return err
+		}
+		s.clicksecRootState = *state.Root
+		requested := state.Root.History
+		if state.Root.Candidate != nil {
+			requested = state.Root.Candidate
+		}
+		if requested != nil {
+			control := requested.Control
+			s.clicksecRootRequested.Store(&control)
+		}
+	}
+	active, err := s.clicksecRestore(state.Active)
+	if err != nil {
+		return err
+	}
+	if state.Candidate != nil {
+		candidate, err := s.clicksecRestore(*state.Candidate)
+		if err != nil {
+			return err
+		}
+		s.config.Server, s.heartbeatIntervalSeconds = candidate, state.Candidate.Heartbeat
+		s.clicksecRecovery = &state
+	} else {
+		s.config.Server, s.heartbeatIntervalSeconds = active, state.Active.Heartbeat
+	}
+	return nil
+}
+func (s *Supervisor) clicksecWriteConnection(active clicksecStoredServer, candidate *clicksecStoredServer) error {
+	state := clicksecStoredConnection{Version: 1, Instance: s.clicksecInstance(), Active: active, Candidate: candidate}
+	if !s.clicksecRootState.empty() {
+		root := s.clicksecRootState
+		if err := clicksecValidateRootState(root, active, candidate); err != nil {
+			return err
+		}
+		state.Version, state.Root = 2, &root
+	}
+	data, err := json.Marshal(state)
+	if err != nil {
+		return err
+	}
+	return clicksecWritePrivate(s.clicksecConnectionPath(), data)
+}
+func (s *Supervisor) saveClicksecConnection() error {
+	return s.clicksecWriteConnection(clicksecSnapshot(s.config.Server, s.heartbeatIntervalSeconds), nil)
+}
+func (s *Supervisor) clicksecStartConfirmed() error {
+	connected := make(chan struct{}, 1)
+	if err := s.startOpAMPClientConfirmed(connected); err != nil {
+		return errors.New("ClickSec offered OpAMP connection could not start")
+	}
+	timer := time.NewTimer(15 * time.Second)
+	defer timer.Stop()
+	select {
+	case <-connected:
+		return nil
+	case <-timer.C:
+		return errors.New("ClickSec offered OpAMP connection was not authenticated")
+	case <-s.runCtx.Done():
+		return errors.New("ClickSec offered OpAMP connection was cancelled")
+	case <-s.doneChan:
+		return errors.New("ClickSec offered OpAMP connection was stopped")
+	}
+}
+func (s *Supervisor) clicksecRecoverConnection() error {
+	if s.clicksecRecovery == nil {
+		return s.startOpAMPClient()
+	}
+	state := s.clicksecRecovery
+	s.clicksecConnectionMu.Lock()
+	defer s.clicksecConnectionMu.Unlock()
+	if err := s.clicksecStartConfirmed(); err == nil {
+		if state.Root != nil {
+			s.clicksecRootState.Active = state.Root.Candidate
+			s.clicksecRootState.Issued = state.Root.CandidateIssued
+			s.clicksecRootState.Candidate, s.clicksecRootState.CandidateIssued = nil, nil
+			if s.clicksecRootState.Active != nil {
+				s.clicksecRootState.History = s.clicksecRootState.Active
+			}
+		}
+		if err := s.saveClicksecConnection(); err != nil {
+			return err
+		}
+		s.clicksecRecovery = nil
+		if proof := s.clicksecRootProof.Load(); proof != nil {
+			proof.allowReceipt.Store(true)
+		}
+		s.clicksecPublishRootReceipt(s.clicksecRootProof.Load())
+		return nil
+	}
+	_ = s.stopOpAMPClient()
+	active, err := s.clicksecRestore(state.Active)
+	if err != nil {
+		return err
+	}
+	s.config.Server, s.heartbeatIntervalSeconds = active, state.Active.Heartbeat
+	if state.Root != nil {
+		s.clicksecRootState = *state.Root
+		s.clicksecRootState.Candidate, s.clicksecRootState.CandidateIssued = nil, nil
+		if s.clicksecRootState.History != nil {
+			control := s.clicksecRootState.History.Control
+			s.clicksecRootRequested.Store(&control)
+		} else {
+			s.clicksecRootRequested.Store(nil)
+		}
+	}
+	if err := s.clicksecStartConfirmed(); err != nil {
+		// Retain the candidate intent: a lost acknowledgement may have retired
+		// the old credential. Restart must reconcile, never discard that candidate.
+		return errors.New("ClickSec recovered connection remains unacknowledged")
+	}
+	s.clicksecRecovery = nil
+	return s.saveClicksecConnection()
+}

@@ -1,0 +1,5 @@
+"{'suite-id':'auto-parse','test-id':'json-string'}","{'attr.intValue':'1','clicksec.level_guessed':'true','found':'false','message':'this should be parsed into a map'}"
+"{'suite-id':'auto-parse','test-id':'json-string'}","{'bodyAttr':'12345','clicksec.level_guessed':'true','message':'this has an existing user attribute that should be preserved.','userAttr':'true'}"
+"{'suite-id':'auto-parse','test-id':'json-string'}","{'clicksec.level_guessed':'true','found':'true','position':'trailing'}"
+"{'suite-id':'auto-parse','test-id':'json-string'}","{'clicksec.level_guessed':'true','found':'true','position':'leading'}"
+"{'suite-id':'auto-parse','test-id':'json-string'}","{'clicksec.level_guessed':'true','found':'true','position':'wrapped'}"

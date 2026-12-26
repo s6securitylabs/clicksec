@@ -1,0 +1,83 @@
+{
+  "resourceLogs": [
+    {
+      "resource": {
+        "attributes": [
+          {
+            "key": "suite-id",
+            "value": {
+              "stringValue": "severity-inference"
+            }
+          },
+          {
+            "key": "test-id",
+            "value": {
+              "stringValue": "whole-words"
+            }
+          }
+        ]
+      },
+      "scopeLogs": [
+        {
+          "scope": {},
+          "logRecords": [
+            {
+              "timeUnixNano": "1901999580000000000",
+              "body": {
+                "stringValue": "user=fatalis logged in"
+              }
+            },
+            {
+              "timeUnixNano": "1901999580000000001",
+              "body": {
+                "stringValue": "scan finished, no errors found"
+              }
+            },
+            {
+              "timeUnixNano": "1901999580000000002",
+              "body": {
+                "stringValue": "alertmanager reloaded its configuration"
+              }
+            },
+            {
+              "timeUnixNano": "1901999580000000003",
+              "body": {
+                "stringValue": "fatal_count=0"
+              }
+            },
+            {
+              "timeUnixNano": "1901999580000000004",
+              "body": {
+                "stringValue": "alert\u00e9 par le voisin"
+              }
+            },
+            {
+              "timeUnixNano": "1901999580000000005",
+              "body": {
+                "stringValue": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx fatalis"
+              }
+            },
+            {
+              "timeUnixNano": "1901999580000000006",
+              "body": {
+                "stringValue": "disk: ERROR while reading"
+              }
+            },
+            {
+              "timeUnixNano": "1901999580000000007",
+              "body": {
+                "stringValue": "level=fatal"
+              }
+            },
+            {
+              "timeUnixNano": "1901999580000000008",
+              "body": {
+                "stringValue": "error"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

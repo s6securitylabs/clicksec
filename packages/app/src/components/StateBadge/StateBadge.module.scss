@@ -1,0 +1,61 @@
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  width: fit-content;
+  height: 22px;
+  padding: 0 8px 0 6px;
+  border-radius: 99px;
+  font-size: var(--mantine-font-size-xs);
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+
+  svg {
+    flex: none;
+  }
+}
+
+.danger,
+.warning,
+.unknown {
+  font-weight: 600;
+}
+
+.danger {
+  background: var(--color-bg-danger-subtle);
+  color: var(--color-text-danger);
+}
+
+.warning {
+  background: var(--color-bg-warning-subtle);
+  color: var(--color-text-warning);
+}
+
+.unknown {
+  background: var(--color-bg-unknown-subtle);
+  color: var(--color-text-unknown);
+}
+
+.neutral {
+  background: var(--color-bg-muted);
+  color: var(--color-text);
+}
+
+/* States that need no attention: plain text, no tint. */
+.ok,
+.off,
+.quiet {
+  padding-left: 0;
+  background: none;
+  font-weight: 500;
+}
+
+.ok,
+.off {
+  color: var(--color-text-muted);
+}
+
+.ok svg {
+  color: var(--color-text-success);
+}

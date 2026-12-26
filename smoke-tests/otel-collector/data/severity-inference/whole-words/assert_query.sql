@@ -1,0 +1,1 @@
+SELECT SeverityText, SeverityNumber, LogAttributes['clicksec.level_guessed'], Body FROM otel_logs WHERE ResourceAttributes['suite-id'] = 'severity-inference' AND ResourceAttributes['test-id'] = 'whole-words' ORDER BY (toStartOfFiveMinutes(Timestamp), Timestamp) FORMAT CSV

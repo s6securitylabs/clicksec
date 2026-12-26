@@ -1,0 +1,22 @@
+FROM rustfs/rustfs:1.0.0-rc.5@sha256:c36b3efea3d1e503f1a2581abd0e7611e0e5820dd30e1850a52384b3fc52bda4
+
+ARG CLICKSEC_RELEASE_REVISION
+ARG CLICKSEC_RELEASE_VERSION
+# Where people find the source of this image. Empty unless the build names it.
+ARG CLICKSEC_SOURCE_URL=
+
+USER root
+# Security floors, not exact pins: Alpine withdrew 8.22.0-r0 when 8.23.0-r0
+# shipped its fixes, and publishes only the newest build of each package.
+RUN apk add --no-cache --upgrade \
+  'curl>=8.23.0-r0' \
+  'libcurl>=8.23.0-r0'
+COPY LICENSE NOTICE /licenses/clicksec/
+COPY licenses/ /licenses/clicksec/licenses/
+RUN sh /licenses/clicksec/licenses/describe-image.sh "$CLICKSEC_SOURCE_URL" "$CLICKSEC_RELEASE_REVISION" "$CLICKSEC_RELEASE_VERSION"
+USER rustfs
+
+LABEL org.opencontainers.image.source="${CLICKSEC_SOURCE_URL}" \
+  org.opencontainers.image.revision="${CLICKSEC_RELEASE_REVISION}" \
+  org.opencontainers.image.version="${CLICKSEC_RELEASE_VERSION}" \
+  org.opencontainers.image.licenses="Apache-2.0"

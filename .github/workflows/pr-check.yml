@@ -1,0 +1,32 @@
+name: PR check
+# The only GitHub workflow. All of the logic is in scripts/ci/pr-check.mjs, which
+# also runs locally: `make pr-check`.
+on:
+  pull_request:
+    branches: [integration, main]
+    types: [opened, synchronize, reopened, ready_for_review]
+permissions:
+  contents: read
+concurrency:
+  group: pr-check-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  check:
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      # GitHub checks out the pull request merged into its target. The first
+      # parent of that merge is the target branch, so two commits are enough.
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      # Stop if this is not that merge: HEAD^1 would then be the wrong base.
+      - run: git rev-parse --verify HEAD^2
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version-file: .nvmrc
+          cache: yarn
+      - run: yarn install --immutable
+      - run: node scripts/ci/pr-check.mjs --base HEAD^1

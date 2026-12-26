@@ -1,0 +1,87 @@
+{
+  "resourceLogs": [
+    {
+      "resource": {
+        "attributes": [
+          {
+            "key": "suite-id",
+            "value": {
+              "stringValue": "auto-parse"
+            }
+          },
+          {
+            "key": "test-id",
+            "value": {
+              "stringValue": "reserved-names"
+            }
+          },
+          {
+            "key": "host.name",
+            "value": {
+              "stringValue": "real-host"
+            }
+          }
+        ]
+      },
+      "scopeLogs": [
+        {
+          "scope": {},
+          "logRecords": [
+            {
+              "timeUnixNano": "1901999580000000000",
+              "severityNumber": 9,
+              "severityText": "info",
+              "body": {
+                "stringValue": "{\"clicksec\":{\"pipeline_id\":\"forged\"},\"clicksec.not_kept\":\"true\",\"ClickSec.source_name\":\"forged\",\"action\":\"login\"}"
+              }
+            },
+            {
+              "timeUnixNano": "1901999580000000001",
+              "severityNumber": 9,
+              "severityText": "info",
+              "body": {
+                "kvlistValue": {
+                  "values": [
+                    {
+                      "key": "clicksec",
+                      "value": {
+                        "kvlistValue": {
+                          "values": [
+                            {
+                              "key": "pipeline_id",
+                              "value": {
+                                "stringValue": "forged"
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "key": "clicksec.not_kept",
+                      "value": {
+                        "stringValue": "true"
+                      }
+                    },
+                    {
+                      "key": "ClickSec.source_name",
+                      "value": {
+                        "stringValue": "forged"
+                      }
+                    },
+                    {
+                      "key": "action",
+                      "value": {
+                        "stringValue": "login"
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,143 @@
+import Link from 'next/link';
+import { Anchor, Burger, Button, Container, Group } from '@mantine/core';
+import { useDisclosure } from '@mantine/hooks';
+
+import { useWordmark } from './theme/ThemeProvider';
+import api from './api';
+import { getSourceOffer } from './sourceOffer';
+
+export default function LandingHeader({
+  activeKey,
+  fixed,
+}: {
+  activeKey: string;
+  fixed?: boolean;
+}) {
+  const wordmark = useWordmark();
+  const { docs } = getSourceOffer();
+  const { data: me } = api.useMe();
+  const isLoggedIn = Boolean(me);
+
+  const { data: installation } = api.useInstallation();
+  const [opened, { toggle }] = useDisclosure(false);
+
+  return (
+    <>
+      <div
+        style={{
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          right: 0,
+          background: 'var(--color-bg-body)',
+          backdropFilter: 'blur(12px)',
+          borderBottom: '1px solid var(--color-border)',
+          zIndex: 100,
+        }}
+      >
+        <Container fluid px="xl" py="md">
+          <Group justify="space-between" align="center">
+            <Link href="/" style={{ textDecoration: 'none' }}>
+              {wordmark}
+            </Link>
+
+            <Burger
+              opened={opened}
+              onClick={toggle}
+              hiddenFrom="lg"
+              color="white"
+            />
+
+            <Group gap="lg" visibleFrom="lg">
+              {docs && (
+                <Anchor
+                  href={docs.overview}
+                  c={
+                    activeKey === 'docs' ? 'var(--color-text-primary)' : 'gray'
+                  }
+                  underline="never"
+                  style={{ fontWeight: activeKey === 'docs' ? 600 : 400 }}
+                  size="sm"
+                >
+                  Docs
+                </Anchor>
+              )}
+              {!isLoggedIn && installation?.isTeamExisting === true && (
+                <Anchor
+                  href="/login"
+                  c={
+                    activeKey === '/login'
+                      ? 'var(--color-text-primary)'
+                      : 'gray'
+                  }
+                  underline="never"
+                  style={{ fontWeight: activeKey === '/login' ? 600 : 400 }}
+                  size="sm"
+                >
+                  Login
+                </Anchor>
+              )}
+              {!isLoggedIn &&
+                activeKey !== '/register' &&
+                installation?.isTeamExisting === false && (
+                  <Link href="/register">
+                    <Button variant="primary" size="sm">
+                      Setup Account
+                    </Button>
+                  </Link>
+                )}
+              {isLoggedIn && (
+                <Link href="/search">
+                  <Button variant="primary" size="sm">
+                    Go to Search
+                  </Button>
+                </Link>
+              )}
+            </Group>
+          </Group>
+
+          {/* Mobile menu */}
+          {opened && (
+            <Group gap="sm" mt="md" hiddenFrom="lg" style={{ fontSize: 14 }}>
+              {docs && (
+                <Anchor
+                  href={docs.overview}
+                  underline="never"
+                  style={{ fontWeight: activeKey === 'docs' ? 600 : 400 }}
+                >
+                  Docs
+                </Anchor>
+              )}
+              {!isLoggedIn && installation?.isTeamExisting === true && (
+                <Anchor
+                  href="/login"
+                  underline="never"
+                  style={{ fontWeight: activeKey === '/login' ? 600 : 400 }}
+                >
+                  Login
+                </Anchor>
+              )}
+              {!isLoggedIn &&
+                activeKey !== '/register' &&
+                installation?.isTeamExisting === false && (
+                  <Link href="/register">
+                    <Button variant="primary" size="sm" fullWidth>
+                      Setup Account
+                    </Button>
+                  </Link>
+                )}
+              {isLoggedIn && (
+                <Link href="/search">
+                  <Button variant="primary" size="sm" fullWidth>
+                    Go to Search
+                  </Button>
+                </Link>
+              )}
+            </Group>
+          )}
+        </Container>
+      </div>
+      {!fixed && <div style={{ height: 70 }} />}
+    </>
+  );
+}

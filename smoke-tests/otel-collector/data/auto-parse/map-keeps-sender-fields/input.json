@@ -1,0 +1,78 @@
+{
+  "resourceLogs": [
+    {
+      "resource": {
+        "attributes": [
+          {
+            "key": "suite-id",
+            "value": {
+              "stringValue": "auto-parse"
+            }
+          },
+          {
+            "key": "test-id",
+            "value": {
+              "stringValue": "map-keeps-sender-fields"
+            }
+          },
+          {
+            "key": "host.name",
+            "value": {
+              "stringValue": "real-host"
+            }
+          }
+        ]
+      },
+      "scopeLogs": [
+        {
+          "scope": {},
+          "logRecords": [
+            {
+              "timeUnixNano": "1901999580000000000",
+              "severityNumber": 9,
+              "severityText": "info",
+              "attributes": [
+                {
+                  "key": "host.name",
+                  "value": {
+                    "stringValue": "real-host"
+                  }
+                },
+                {
+                  "key": "user",
+                  "value": {
+                    "stringValue": "alice"
+                  }
+                }
+              ],
+              "body": {
+                "kvlistValue": {
+                  "values": [
+                    {
+                      "key": "host.name",
+                      "value": {
+                        "stringValue": "other-host"
+                      }
+                    },
+                    {
+                      "key": "user",
+                      "value": {
+                        "stringValue": "mallory"
+                      }
+                    },
+                    {
+                      "key": "action",
+                      "value": {
+                        "stringValue": "login"
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

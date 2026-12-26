@@ -1,0 +1,64 @@
+.name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  font-weight: 500;
+
+  a {
+    overflow-wrap: anywhere;
+    color: var(--color-text);
+    text-decoration: none;
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+}
+
+.off .name a,
+.sub {
+  color: var(--color-text-muted);
+}
+
+.sub {
+  font-size: var(--mantine-font-size-xs);
+}
+
+.source {
+  overflow-wrap: anywhere;
+  color: var(--color-text-muted);
+
+  a {
+    color: inherit;
+    text-decoration: underline;
+    text-decoration-color: var(--color-border-emphasis);
+    text-underline-offset: 2px;
+
+    &:hover {
+      color: var(--color-text);
+    }
+  }
+}
+
+.warning {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  vertical-align: bottom;
+  color: var(--color-text-warning);
+  font-weight: 500;
+}
+
+@media (width <= 700px) {
+  .name a,
+  .source a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 32px;
+  }
+
+  .name a {
+    font-weight: 600;
+  }
+}

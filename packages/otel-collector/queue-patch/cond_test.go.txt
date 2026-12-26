@@ -1,0 +1,265 @@
+// Copyright The OpenTelemetry Authors
+// SPDX-License-Identifier: Apache-2.0
+// Modified by S6 Studios for ClickSec.
+
+package queue
+
+import (
+	"context"
+	"fmt"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/require"
+
+	"go.opentelemetry.io/collector/exporter/exporterhelper/internal/experr"
+	"go.opentelemetry.io/collector/exporter/exporterhelper/internal/request"
+)
+
+// Observe the attempt to reacquire the lock, before that attempt can succeed.
+// This makes canceled-waiter Broadcast coverage deterministic, not scheduling
+// dependent: both canceled waiters are blocked on the held mutex beforehand.
+type condObservedLocker struct {
+	mu       sync.Mutex
+	attempts chan struct{}
+}
+
+func (l *condObservedLocker) Lock()   { l.attempts <- struct{}{}; l.mu.Lock() }
+func (l *condObservedLocker) Unlock() { l.mu.Unlock() }
+
+func TestClicksecCondBroadcastCanceledWaitersUnderHeldLock(t *testing.T) {
+	locker := &condObservedLocker{attempts: make(chan struct{}, 16)}
+	condition := newCond(locker)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	results := make(chan error, 2)
+	for range 2 {
+		go func() { locker.Lock(); err := condition.Wait(ctx); locker.Unlock(); results <- err }()
+	}
+	require.Eventually(t, func() bool { locker.mu.Lock(); defer locker.mu.Unlock(); return condition.waiting == 2 }, time.Second, time.Millisecond)
+	broadcast := make(chan error, 1)
+	go func() {
+		locker.mu.Lock()
+		// Discard initial Lock observations; the next two are canceled waiters
+		// trying to reacquire while this goroutine exclusively holds the mutex.
+		for len(locker.attempts) != 0 {
+			<-locker.attempts
+		}
+		cancel()
+		for range 2 {
+			select {
+			case <-locker.attempts:
+			case <-time.After(time.Second):
+				locker.mu.Unlock()
+				broadcast <- fmt.Errorf("canceled waiter did not attempt lock reacquisition")
+				return
+			}
+		}
+		condition.Broadcast() // Must never block on canceled waiter notifications.
+		locker.mu.Unlock()
+		broadcast <- nil
+	}()
+	select {
+	case err := <-broadcast:
+		require.NoError(t, err)
+	case <-time.After(2 * time.Second):
+		t.Fatal("Broadcast deadlocked while canceled waiters awaited held mutex")
+	}
+	for range 2 {
+		select {
+		case err := <-results:
+			require.ErrorIs(t, err, context.Canceled)
+		case <-time.After(time.Second):
+			t.Fatal("canceled waiter remained blocked")
+		}
+	}
+	locker.mu.Lock()
+	require.Zero(t, condition.waiting)
+	require.Zero(t, condition.waiters.Len())
+	locker.mu.Unlock()
+}
+
+func TestClicksecCondSignalWakesOneAndBroadcastWakesRest(t *testing.T) {
+	var mu sync.Mutex
+	condition := newCond(&mu)
+	results := make(chan int, 2)
+	for i := 0; i < 2; i++ {
+		go func(id int) {
+			mu.Lock()
+			err := condition.Wait(context.Background())
+			mu.Unlock()
+			if err == nil {
+				results <- id
+			}
+		}(i)
+		count := int64(i + 1)
+		require.Eventually(t, func() bool { mu.Lock(); defer mu.Unlock(); return condition.waiting == count }, time.Second, time.Millisecond)
+	}
+	mu.Lock()
+	condition.Signal()
+	mu.Unlock()
+	select {
+	case id := <-results:
+		require.Zero(t, id, "Signal selects the oldest queued waiter")
+	case <-time.After(time.Second):
+		t.Fatal("Signal did not wake a waiter")
+	}
+	select {
+	case <-results:
+		t.Fatal("Signal woke more than one waiter")
+	case <-time.After(10 * time.Millisecond):
+	}
+	mu.Lock()
+	require.Equal(t, int64(1), condition.waiting)
+	condition.Broadcast()
+	mu.Unlock()
+	select {
+	case id := <-results:
+		require.Equal(t, 1, id)
+	case <-time.After(time.Second):
+		t.Fatal("Broadcast did not wake remaining waiter")
+	}
+	mu.Lock()
+	require.Zero(t, condition.waiting)
+	condition.Signal()
+	condition.Broadcast()
+	mu.Unlock()
+}
+
+func TestClicksecCondCanceledSignaledWaiterRelaysNotification(t *testing.T) {
+	var mu sync.Mutex
+	condition := newCond(&mu)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	first := make(chan error, 1)
+	second := make(chan error, 1)
+	go func() { mu.Lock(); err := condition.Wait(ctx); mu.Unlock(); first <- err }()
+	require.Eventually(t, func() bool { mu.Lock(); defer mu.Unlock(); return condition.waiting == 1 }, time.Second, time.Millisecond)
+	go func() { mu.Lock(); err := condition.Wait(context.Background()); mu.Unlock(); second <- err }()
+	require.Eventually(t, func() bool { mu.Lock(); defer mu.Unlock(); return condition.waiting == 2 }, time.Second, time.Millisecond)
+	mu.Lock()
+	cancel()
+	condition.Signal() // The canceled first waiter consumes the Signal under L.
+	mu.Unlock()
+	select {
+	case err := <-first:
+		require.ErrorIs(t, err, context.Canceled)
+	case <-time.After(time.Second):
+		t.Fatal("canceled signaled waiter remained blocked")
+	}
+	select {
+	case err := <-second:
+		require.NoError(t, err)
+	case <-time.After(time.Second):
+		t.Fatal("canceled waiter lost notification instead of relaying it")
+	}
+	mu.Lock()
+	require.Zero(t, condition.waiting)
+	require.Zero(t, condition.waiters.Len())
+	mu.Unlock()
+}
+
+func TestClicksecCondCanceledContextDoesNotRegisterWaiter(t *testing.T) {
+	var mu sync.Mutex
+	condition := newCond(&mu)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	mu.Lock()
+	require.ErrorIs(t, condition.Wait(ctx), context.Canceled)
+	require.Zero(t, condition.waiting)
+	require.Zero(t, condition.waiters.Len())
+	mu.Unlock()
+}
+
+func TestClicksecPersistentShutdownWakesMultipleBlockedOffers(t *testing.T) {
+	for _, sizer := range []request.SizerType{request.SizerTypeRequests, request.SizerTypeItems, request.SizerTypeBytes} {
+		t.Run(fmt.Sprintf("sizer=%v", sizer), func(t *testing.T) {
+			capacity := map[request.SizerType]int64{request.SizerTypeRequests: 1, request.SizerTypeItems: 11, request.SizerTypeBytes: 2}[sizer]
+			db := &restoreTestStore{data: map[string][]byte{}, failAt: -1}
+			pq, _ := transitionTestStart(t, db, sizer, capacity, true)
+			require.NoError(t, pq.Offer(context.Background(), intRequest(11)))
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			results := make(chan error, 3)
+			for range 2 {
+				go func() { results <- pq.Offer(ctx, intRequest(11)) }()
+			}
+			live := make(chan error, 1)
+			go func() { live <- pq.Offer(context.Background(), intRequest(11)) }()
+			require.Eventually(t, func() bool { pq.mu.Lock(); defer pq.mu.Unlock(); return pq.hasMoreSpace.waiting == 3 }, time.Second, time.Millisecond)
+			pq.mu.Lock()
+			cancel()
+			pq.mu.Unlock()
+			shutdown := make(chan error, 1)
+			go func() { shutdown <- pq.Shutdown(context.Background()) }()
+			select {
+			case err := <-shutdown:
+				require.NoError(t, err)
+			case <-time.After(time.Second):
+				t.Fatal("shutdown blocked broadcasting producer waiters")
+			}
+			for range 2 {
+				select {
+				case err := <-results:
+					require.Error(t, err)
+				case <-time.After(time.Second):
+					t.Fatal("canceled blocked offer remained stuck")
+				}
+			}
+			select {
+			case err := <-live:
+				require.True(t, experr.IsShutdownErr(err))
+			case <-time.After(time.Second):
+				t.Fatal("live blocked offer did not wake on shutdown")
+			}
+			require.Equal(t, capacity, pq.Size())
+			require.Equal(t, []byte("11"), db.data["0"])
+			pq.mu.Lock()
+			require.Zero(t, pq.hasMoreSpace.waiting)
+			pq.mu.Unlock()
+		})
+	}
+}
+
+func TestClicksecPersistentShutdownWakesMultipleDispatchRetries(t *testing.T) {
+	db := &restoreTestStore{data: map[string][]byte{}, failAt: -1}
+	pq, _ := transitionTestStart(t, db, request.SizerTypeRequests, 1, false)
+	require.NoError(t, pq.Offer(context.Background(), intRequest(11)))
+	db.readErr = errRestoreTransaction
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	results := make(chan bool, 3)
+	for i := 0; i < 3; i++ {
+		readCtx := context.Background()
+		if i < 2 {
+			readCtx = ctx
+		}
+		go func(c context.Context) { _, _, _, ok := pq.Read(c); results <- ok }(readCtx)
+	}
+	require.Eventually(t, func() bool { pq.mu.Lock(); defer pq.mu.Unlock(); return pq.retryDispatch.waiting == 3 }, time.Second, time.Millisecond)
+	pq.mu.Lock()
+	cancel()
+	pq.mu.Unlock()
+	shutdown := make(chan error, 1)
+	go func() { shutdown <- pq.Shutdown(context.Background()) }()
+	select {
+	case err := <-shutdown:
+		require.NoError(t, err)
+	case <-time.After(time.Second):
+		t.Fatal("shutdown blocked broadcasting consumer retry waiters")
+	}
+	for range 3 {
+		select {
+		case ok := <-results:
+			require.False(t, ok)
+		case <-time.After(time.Second):
+			t.Fatal("dispatch retry did not wake on shutdown")
+		}
+	}
+	require.Equal(t, int64(1), pq.Size())
+	require.Equal(t, []byte("11"), db.data["0"])
+	pq.mu.Lock()
+	require.Zero(t, pq.retryDispatch.waiting)
+	pq.mu.Unlock()
+}

@@ -1,0 +1,413 @@
+// Copyright The OpenTelemetry Authors
+// SPDX-License-Identifier: Apache-2.0
+// Modified by S6 Studios for ClickSec.
+
+package queue
+
+import (
+	"bytes"
+	"context"
+	"encoding/binary"
+	"errors"
+	"fmt"
+	"maps"
+	"math"
+	"strconv"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+	"google.golang.org/protobuf/proto"
+
+	"go.opentelemetry.io/collector/component"
+	"go.opentelemetry.io/collector/exporter/exporterhelper/internal/experr"
+	"go.opentelemetry.io/collector/exporter/exporterhelper/internal/hosttest"
+	"go.opentelemetry.io/collector/exporter/exporterhelper/internal/request"
+	"go.opentelemetry.io/collector/extension/xextension/storage"
+)
+
+var errRestoreTransaction = errors.New("injected restore transaction failure")
+
+// This independent store models atomic file_storage write transactions, not the
+// upstream mock's sequential writes. A failure at any operation rolls back all.
+// It also asserts there is no committed snapshot with an accepted record lost.
+type restoreTestStore struct {
+	data         map[string][]byte
+	failAt       int
+	readErr      error
+	beforeRead   func([]*storage.Operation)
+	readBatches  int
+	committedErr bool
+	beforeWrite  func([]*storage.Operation)
+	afterWrite   func(map[string][]byte)
+	writes       int
+}
+
+type restoreTestClient struct {
+	db     *restoreTestStore
+	closed bool
+}
+
+func (c *restoreTestClient) Get(ctx context.Context, key string) ([]byte, error) {
+	op := storage.GetOperation(key)
+	err := c.Batch(ctx, op)
+	return op.Value, err
+}
+func (c *restoreTestClient) Set(ctx context.Context, key string, value []byte) error {
+	return c.Batch(ctx, storage.SetOperation(key, value))
+}
+func (c *restoreTestClient) Delete(ctx context.Context, key string) error {
+	return c.Batch(ctx, storage.DeleteOperation(key))
+}
+func (c *restoreTestClient) Close(context.Context) error { c.closed = true; return nil }
+func (c *restoreTestClient) Batch(_ context.Context, ops ...*storage.Operation) error {
+	if c.closed {
+		return errors.New("closed storage client")
+	}
+	write := false
+	for _, op := range ops {
+		write = write || op.Type != storage.Get
+	}
+	if !write {
+		c.db.readBatches++
+		if c.db.beforeRead != nil {
+			c.db.beforeRead(ops)
+		}
+		if c.db.readErr != nil {
+			return c.db.readErr
+		}
+	}
+	if write && c.db.beforeWrite != nil {
+		c.db.beforeWrite(ops)
+	}
+	staged := maps.Clone(c.db.data)
+	for i, op := range ops {
+		if write && c.db.failAt == i {
+			return errRestoreTransaction
+		}
+		switch op.Type {
+		case storage.Get:
+			op.Value = bytes.Clone(staged[op.Key])
+		case storage.Set:
+			staged[op.Key] = bytes.Clone(op.Value)
+		case storage.Delete:
+			delete(staged, op.Key)
+		default:
+			return fmt.Errorf("unexpected operation %v", op.Type)
+		}
+	}
+	if write {
+		c.db.data = staged
+		c.db.writes++
+		if c.db.afterWrite != nil {
+			c.db.afterWrite(staged)
+		}
+		if c.db.committedErr {
+			return errRestoreTransaction
+		}
+	}
+	return nil
+}
+
+type restoreTestExtension struct {
+	component.StartFunc
+	component.ShutdownFunc
+	client *restoreTestClient
+}
+
+func (e *restoreTestExtension) GetClient(context.Context, component.Kind, component.ID, string) (storage.Client, error) {
+	return e.client, nil
+}
+
+// references counts every Ref and Unref call. A persistent queue must make none.
+type restoreTestEncoding struct {
+	references   int
+	marshalCalls int
+}
+
+func (e *restoreTestEncoding) Ref(intRequest)   { e.references++ }
+func (e *restoreTestEncoding) Unref(intRequest) { e.references++ }
+func (e *restoreTestEncoding) Marshal(context.Context, intRequest) ([]byte, error) {
+	e.marshalCalls++
+	return nil, errors.New("restoration must not re-encode persisted requests")
+}
+func (e *restoreTestEncoding) Unmarshal(raw []byte) (context.Context, intRequest, error) {
+	value, err := strconv.ParseInt(string(raw), 10, 64)
+	if err != nil {
+		return nil, 0, err
+	}
+	return context.Background(), intRequest(value), nil
+}
+
+func restoreTestSeed(t *testing.T, legacy bool) *restoreTestStore {
+	t.Helper()
+	db := &restoreTestStore{data: map[string][]byte{"0": []byte("0007"), "1": []byte("0011"), "2": []byte("0013")}, failAt: -1}
+	metadata := &PersistentMetadata{ReadIndex: 2, WriteIndex: 3, CurrentlyDispatchedItems: []uint64{0, 1}, ItemsSize: 31, BytesSize: 310}
+	if legacy {
+		db.data[legacyReadIndexKey] = binary.LittleEndian.AppendUint64(nil, 2)
+		db.data[legacyWriteIndexKey] = binary.LittleEndian.AppendUint64(nil, 3)
+		db.data[legacyCurrentlyDispatchedItemsKey] = binary.LittleEndian.AppendUint64(binary.LittleEndian.AppendUint64(binary.LittleEndian.AppendUint32(nil, 2), 0), 1)
+	} else {
+		var err error
+		db.data[metadataKey], err = proto.Marshal(metadata)
+		require.NoError(t, err)
+	}
+	return db
+}
+
+func restoreTestStart(t *testing.T, db *restoreTestStore, sizer request.SizerType) (*persistentQueue[intRequest], *restoreTestEncoding, *restoreTestClient, error) {
+	t.Helper()
+	encoding := &restoreTestEncoding{}
+	set := newSettingsWithStorage(sizer, 1) // Restore accepted obligations even over capacity.
+	set.Encoding = encoding
+	set.ReferenceCounter = encoding
+	pq := newPersistentQueue[intRequest](set).(*persistentQueue[intRequest])
+	client := &restoreTestClient{db: db}
+	ext := &restoreTestExtension{client: client}
+	err := pq.Start(context.Background(), hosttest.NewHost(map[component.ID]component.Component{{}: ext}))
+	return pq, encoding, client, err
+}
+
+func restoreTestMetadata(t *testing.T, db *restoreTestStore) *PersistentMetadata {
+	t.Helper()
+	metadata := &PersistentMetadata{}
+	require.NoError(t, proto.Unmarshal(db.data[metadataKey], metadata))
+	return metadata
+}
+
+func TestClicksecRestoreAtomicRollback(t *testing.T) {
+	for _, legacy := range []bool{false, true} {
+		operationCount := 5
+		if legacy {
+			operationCount += 3
+		}
+		for failAt := 0; failAt < operationCount; failAt++ {
+			t.Run(fmt.Sprintf("legacy=%t/operation=%d", legacy, failAt), func(t *testing.T) {
+				db := restoreTestSeed(t, legacy)
+				before := maps.Clone(db.data)
+				db.failAt = failAt
+				pq, encoding, client, err := restoreTestStart(t, db, request.SizerTypeRequests)
+				require.ErrorIs(t, err, errRestoreTransaction)
+				require.Equal(t, before, db.data, "failed transaction must retain every old raw request and marker")
+				require.Equal(t, uint64(3), pq.metadata.WriteIndex, "memory must not publish uncommitted index")
+				require.Equal(t, []uint64{0, 1}, pq.metadata.CurrentlyDispatchedItems)
+				require.Zero(t, encoding.references)
+				require.Zero(t, encoding.marshalCalls)
+				require.Zero(t, db.writes)
+				require.True(t, client.closed)
+				require.Nil(t, pq.client)
+				require.Zero(t, pq.refClient)
+				require.NoError(t, pq.Shutdown(context.Background()))
+				// A later restart recovers every accepted obligation after rollback.
+				db.failAt = -1
+				recovered, _, _, err := restoreTestStart(t, db, request.SizerTypeRequests)
+				require.NoError(t, err)
+				require.Equal(t, int64(3), recovered.Size())
+				require.NoError(t, recovered.Shutdown(context.Background()))
+			})
+		}
+	}
+}
+
+func TestClicksecRestoreSingleCommitAndSizing(t *testing.T) {
+	for _, legacy := range []bool{false, true} {
+		for _, sizer := range []request.SizerType{request.SizerTypeRequests, request.SizerTypeItems, request.SizerTypeBytes} {
+			t.Run(fmt.Sprintf("legacy=%t/sizer=%v", legacy, sizer), func(t *testing.T) {
+				db := restoreTestSeed(t, legacy)
+				before := maps.Clone(db.data)
+				db.beforeWrite = func(ops []*storage.Operation) {
+					require.Equal(t, before, db.data, "nothing may be deleted before the relocation transaction")
+					require.Len(t, ops, 5+map[bool]int{true: 3}[legacy])
+				}
+				db.afterWrite = func(data map[string][]byte) {
+					metadata := restoreTestMetadata(t, db)
+					require.Equal(t, uint64(2), metadata.ReadIndex)
+					require.Equal(t, uint64(5), metadata.WriteIndex)
+					require.Empty(t, metadata.CurrentlyDispatchedItems)
+					require.Equal(t, before["0"], data["3"])
+					require.Equal(t, before["1"], data["4"])
+					require.Equal(t, before["2"], data["2"])
+				}
+				pq, encoding, _, err := restoreTestStart(t, db, sizer)
+				require.NoError(t, err)
+				require.Equal(t, 1, db.writes)
+				require.Equal(t, int64(1), pq.refClient, "validation must not add inflight client references")
+				require.Zero(t, encoding.references, "only the in-memory queue counts references")
+				require.Zero(t, encoding.marshalCalls)
+				require.NotContains(t, db.data, "0")
+				require.NotContains(t, db.data, "1")
+				for _, key := range []string{legacyReadIndexKey, legacyWriteIndexKey, legacyCurrentlyDispatchedItemsKey} {
+					require.NotContains(t, db.data, key)
+				}
+				if !legacy {
+					require.Equal(t, int64(31), pq.metadata.ItemsSize)
+					if sizer == request.SizerTypeBytes {
+						require.Equal(t, int64(12), pq.metadata.BytesSize)
+					} else {
+						require.Equal(t, int64(310), pq.metadata.BytesSize)
+					}
+					switch sizer {
+					case request.SizerTypeRequests:
+						require.Equal(t, int64(3), pq.Size())
+					case request.SizerTypeItems:
+						require.Equal(t, int64(31), pq.Size())
+					case request.SizerTypeBytes:
+						require.Equal(t, int64(12), pq.Size())
+					}
+				}
+				db.beforeWrite, db.afterWrite = nil, nil
+				for _, want := range []intRequest{13, 7, 11} {
+					require.NotEqual(t, pq.metadata.ReadIndex, pq.metadata.WriteIndex)
+					_, got, done, ok := pq.Read(context.Background())
+					require.True(t, ok)
+					require.Equal(t, want, got)
+					done.OnDone(nil)
+				}
+				require.Zero(t, pq.Size())
+				require.Zero(t, encoding.references)
+				require.NoError(t, pq.Shutdown(context.Background()))
+			})
+		}
+	}
+}
+
+func TestClicksecRestoreRefusesMissingCorruptAndUnreadable(t *testing.T) {
+	for _, legacy := range []bool{false, true} {
+		for _, fault := range []string{"missing", "corrupt", "empty", "read-error", "metadata"} {
+			t.Run(fmt.Sprintf("legacy=%t/%s", legacy, fault), func(t *testing.T) {
+				db := restoreTestSeed(t, legacy)
+				switch fault {
+				case "missing":
+					delete(db.data, "1")
+				case "corrupt":
+					db.data["1"] = []byte("not a request")
+				case "empty":
+					db.data["1"] = []byte{}
+				case "read-error":
+					db.readErr = errRestoreTransaction
+				case "metadata":
+					if legacy {
+						db.data[legacyCurrentlyDispatchedItemsKey] = []byte{1}
+					} else {
+						db.data[metadataKey] = []byte{0xff}
+					}
+				}
+				before := maps.Clone(db.data)
+				pq, encoding, client, err := restoreTestStart(t, db, request.SizerTypeRequests)
+				require.Error(t, err)
+				require.Equal(t, before, db.data)
+				require.Zero(t, db.writes)
+				require.Zero(t, encoding.references)
+				require.Zero(t, encoding.marshalCalls)
+				require.True(t, client.closed)
+				require.Nil(t, pq.client)
+				require.NoError(t, pq.Shutdown(context.Background()))
+			})
+		}
+	}
+}
+
+func TestClicksecRestoreRejectsInvalidIndices(t *testing.T) {
+	for _, fault := range []string{"reversed", "duplicate", "pending-marker", "overflow"} {
+		t.Run(fault, func(t *testing.T) {
+			db := restoreTestSeed(t, false)
+			metadata := restoreTestMetadata(t, db)
+			switch fault {
+			case "reversed":
+				metadata.ReadIndex = 4
+			case "duplicate":
+				metadata.CurrentlyDispatchedItems = []uint64{0, 0}
+			case "pending-marker":
+				metadata.CurrentlyDispatchedItems = []uint64{2}
+			case "overflow":
+				metadata.WriteIndex = math.MaxUint64
+			}
+			var err error
+			db.data[metadataKey], err = proto.Marshal(metadata)
+			require.NoError(t, err)
+			before := maps.Clone(db.data)
+			_, _, _, err = restoreTestStart(t, db, request.SizerTypeRequests)
+			require.Error(t, err)
+			require.Equal(t, before, db.data)
+			require.Zero(t, db.writes)
+		})
+	}
+}
+
+func TestClicksecRestoreRepeatedRestartNoGap(t *testing.T) {
+	for _, legacy := range []bool{false, true} {
+		t.Run(fmt.Sprintf("legacy=%t", legacy), func(t *testing.T) {
+			db := restoreTestSeed(t, legacy)
+			// Each acknowledged storage snapshot contains exactly three obligations,
+			// including restarts immediately after relocation and after dispatch.
+			for cycle := 0; cycle < 6; cycle++ {
+				pq, encoding, _, err := restoreTestStart(t, db, request.SizerTypeRequests)
+				require.NoError(t, err)
+				require.Zero(t, encoding.references)
+				require.Equal(t, int64(3), pq.Size())
+				if cycle%2 == 1 {
+					for range 3 {
+						_, _, done, ok := pq.Read(context.Background())
+						require.True(t, ok)
+						done.OnDone(experr.NewShutdownErr(nil))
+					}
+				}
+				require.NoError(t, pq.Shutdown(context.Background()))
+			}
+			pq, encoding, _, err := restoreTestStart(t, db, request.SizerTypeRequests)
+			require.NoError(t, err)
+			var got []intRequest
+			for range 3 {
+				_, value, done, ok := pq.Read(context.Background())
+				require.True(t, ok)
+				got = append(got, value)
+				done.OnDone(nil)
+			}
+			require.ElementsMatch(t, []intRequest{7, 11, 13}, got)
+			require.Zero(t, pq.Size())
+			require.Zero(t, encoding.references)
+			require.NoError(t, pq.Shutdown(context.Background()))
+		})
+	}
+}
+
+func TestClicksecRestoreCommitBeforeStartupFailure(t *testing.T) {
+	db := restoreTestSeed(t, false)
+	db.committedErr = true // Commit occurred but caller never observed success.
+	_, encoding, _, err := restoreTestStart(t, db, request.SizerTypeRequests)
+	require.ErrorIs(t, err, errRestoreTransaction)
+	require.Zero(t, encoding.references)
+	require.Equal(t, uint64(5), restoreTestMetadata(t, db).WriteIndex)
+	db.committedErr = false
+	pq, _, _, err := restoreTestStart(t, db, request.SizerTypeRequests)
+	require.NoError(t, err)
+	require.Equal(t, int64(3), pq.Size())
+	require.Equal(t, 1, db.writes, "next startup must not restore the cleared marker again")
+	require.NoError(t, pq.Shutdown(context.Background()))
+}
+
+func TestClicksecRestoreLegacyMigrationFailsClosed(t *testing.T) {
+	for _, fault := range []string{"missing-read", "missing-write", "corrupt-read", "trailing-dispatch"} {
+		t.Run(fault, func(t *testing.T) {
+			db := restoreTestSeed(t, true)
+			switch fault {
+			case "missing-read":
+				delete(db.data, legacyReadIndexKey)
+			case "missing-write":
+				delete(db.data, legacyWriteIndexKey)
+			case "corrupt-read":
+				db.data[legacyReadIndexKey] = []byte{0}
+			case "trailing-dispatch":
+				db.data[legacyCurrentlyDispatchedItemsKey] = append(db.data[legacyCurrentlyDispatchedItemsKey], 0)
+			}
+			before := maps.Clone(db.data)
+			_, _, _, err := restoreTestStart(t, db, request.SizerTypeRequests)
+			require.Error(t, err)
+			require.Equal(t, before, db.data)
+			require.Zero(t, db.writes)
+		})
+	}
+}
+
+// Assert interface compatibility with exactly the packaged storage API.
+var _ storage.Extension = (*restoreTestExtension)(nil)
+var _ storage.Client = (*restoreTestClient)(nil)

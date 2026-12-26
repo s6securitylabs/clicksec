@@ -1,0 +1,8 @@
+supervisor-config
+
+The supervisor configuration serializer is part of ClickSec, Copyright (C) 2026
+S6 Studios, and is licensed under AGPL-3.0-only in LICENSE. It includes
+the Go standard library, licensed under the BSD license in Go-LICENSE. It links
+no third-party modules.
+
+This notice covers supervisor-config only, not the other image executables.

@@ -1,0 +1,2 @@
+"real-host","{'action':'login'}","{'clicksec':{'pipeline_id':'forged'},'clicksec.not_kept':'true','ClickSec.source_name':'forged','action':'login'}"
+"real-host","{'action':'login'}","{'ClickSec.source_name':'forged','action':'login','clicksec':{'pipeline_id':'forged'},'clicksec.not_kept':'true'}"

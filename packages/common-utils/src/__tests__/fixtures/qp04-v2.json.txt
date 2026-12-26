@@ -1,0 +1,790 @@
+{
+  "name": "qp04-v2",
+  "dataset": "qp04-data-v1",
+  "tenant": "a",
+  "time": {
+    "from_inclusive": "2026-10-19T00:00:00.000Z",
+    "to_exclusive": "2026-10-19T01:00:00.000Z",
+    "zone": "UTC",
+    "field": "_time"
+  },
+  "counts": {
+    "physical": 32,
+    "logical_receipt_identity": 30,
+    "distinct_raw_records": 28,
+    "tenant_a_physical": 16,
+    "tenant_a_logical": 15,
+    "auth_window_a_logical": 5,
+    "auth_window_a_physical": 6
+  },
+  "duplicate_policy": "Repeated delivery of the same authorized event identity collapses; distinct event identities with identical raw records both count. Fixture policy/oracle only; native exact-read parity still requires engine proof.",
+  "mapping_version": "qp04-map-v1-unimplemented",
+  "caveats": [
+    "SQL templates assume an already authorized, time-bounded exact-read relation fixture_authorized. No such adapter or relation is implemented.",
+    "Typed missing markers distinguish absence from explicit null; actual SPL and SQL representation still requires reference proof.",
+    "Kusto examples bind schema with an empty datatable and exercise parse/analysis only; no rows are executed.",
+    "Expected rows are fixture expectations, not observed reference-engine output."
+  ],
+  "positives": [
+    {
+      "id": "source-boolean-1",
+      "spl": "index=authentication (action=success OR action=failure)",
+      "sql_template": "SELECT * FROM ?? WHERE dataset = ? AND (action = ? OR action = ?)",
+      "sql_args": [
+        "fixture_authorized",
+        "authentication",
+        "success",
+        "failure"
+      ],
+      "kql": "let Events=datatable(dataset:string, sourcetype:string, action:string, user:string, bytes:long, _time:datetime, src_ip:string, query:string, response_code:long, event_id:string) []; Events | where dataset == \"authentication\" and (action == \"success\" or action == \"failure\")",
+      "expected_receipt_ids": [
+        "a02",
+        "a03",
+        "a04",
+        "a06",
+        "a07"
+      ],
+      "expected_logical_rows": [
+        {
+          "_time": "2026-10-19T00:00:00.000Z",
+          "dataset": "authentication",
+          "sourcetype": "my:authentication",
+          "source": "synthetic/a/authentication",
+          "action": "success",
+          "user": "Alice",
+          "bytes": 20,
+          "src_ip": "192.0.2.2",
+          "query": "dns2.example",
+          "response_code": 0,
+          "tags": [
+            "red",
+            "blue"
+          ],
+          "typed_string": "10",
+          "typed_bool": true,
+          "tenant": "a",
+          "event_id": "a02",
+          "delivery_id": "a02-1",
+          "_raw": "{\"_time\":\"2026-10-19T00:00:00.000Z\",\"action\":\"success\",\"bytes\":20,\"dataset\":\"authentication\",\"query\":\"dns2.example\",\"response_code\":0,\"source\":\"synthetic/a/authentication\",\"sourcetype\":\"my:authentication\",\"src_ip\":\"192.0.2.2\",\"tags\":[\"red\",\"blue\"],\"typed_bool\":true,\"typed_string\":\"10\",\"user\":\"Alice\"}"
+        },
+        {
+          "_time": "2026-10-19T00:00:00.000Z",
+          "dataset": "authentication",
+          "sourcetype": "my:authentication",
+          "source": "synthetic/a/authentication",
+          "action": "success",
+          "user": "Alice",
+          "bytes": 20,
+          "src_ip": "192.0.2.2",
+          "query": "dns2.example",
+          "response_code": 0,
+          "tags": [
+            "red",
+            "blue"
+          ],
+          "typed_string": "10",
+          "typed_bool": true,
+          "tenant": "a",
+          "event_id": "a03",
+          "delivery_id": "a03-1",
+          "_raw": "{\"_time\":\"2026-10-19T00:00:00.000Z\",\"action\":\"success\",\"bytes\":20,\"dataset\":\"authentication\",\"query\":\"dns2.example\",\"response_code\":0,\"source\":\"synthetic/a/authentication\",\"sourcetype\":\"my:authentication\",\"src_ip\":\"192.0.2.2\",\"tags\":[\"red\",\"blue\"],\"typed_bool\":true,\"typed_string\":\"10\",\"user\":\"Alice\"}"
+        },
+        {
+          "_time": "2026-10-19T00:59:59.999Z",
+          "dataset": "authentication",
+          "sourcetype": "my:authentication",
+          "source": "synthetic/a/authentication",
+          "action": "success",
+          "user": "alice",
+          "bytes": 20,
+          "src_ip": "192.0.2.4",
+          "query": "dns4.example",
+          "response_code": 0,
+          "tags": [
+            "red",
+            "blue"
+          ],
+          "typed_string": "10",
+          "typed_bool": true,
+          "tenant": "a",
+          "event_id": "a04",
+          "delivery_id": "a04-1",
+          "_raw": "{\"_time\":\"2026-10-19T00:59:59.999Z\",\"action\":\"success\",\"bytes\":20,\"dataset\":\"authentication\",\"query\":\"dns4.example\",\"response_code\":0,\"source\":\"synthetic/a/authentication\",\"sourcetype\":\"my:authentication\",\"src_ip\":\"192.0.2.4\",\"tags\":[\"red\",\"blue\"],\"typed_bool\":true,\"typed_string\":\"10\",\"user\":\"alice\"}"
+        },
+        {
+          "_time": "2026-10-19T00:30:00.000Z",
+          "dataset": "authentication",
+          "sourcetype": "my:authentication",
+          "source": "synthetic/a/authentication",
+          "action": "success",
+          "user": null,
+          "bytes": 6,
+          "src_ip": "192.0.2.6",
+          "query": "dns6.example",
+          "response_code": 0,
+          "tags": [
+            "red",
+            "blue"
+          ],
+          "typed_string": "10",
+          "typed_bool": true,
+          "tenant": "a",
+          "event_id": "a06",
+          "delivery_id": "a06-1",
+          "_raw": "{\"_time\":\"2026-10-19T00:30:00.000Z\",\"action\":\"success\",\"bytes\":6,\"dataset\":\"authentication\",\"query\":\"dns6.example\",\"response_code\":0,\"source\":\"synthetic/a/authentication\",\"sourcetype\":\"my:authentication\",\"src_ip\":\"192.0.2.6\",\"tags\":[\"red\",\"blue\"],\"typed_bool\":true,\"typed_string\":\"10\",\"user\":null}"
+        },
+        {
+          "_time": "2026-10-19T00:30:00.000Z",
+          "dataset": "authentication",
+          "sourcetype": "my:authentication",
+          "source": "synthetic/a/authentication",
+          "action": "failure",
+          "bytes": 7,
+          "src_ip": "192.0.2.7",
+          "query": "dns7.example",
+          "response_code": 3,
+          "tags": [],
+          "typed_string": "10",
+          "typed_bool": false,
+          "tenant": "a",
+          "event_id": "a07",
+          "delivery_id": "a07-1",
+          "_raw": "{\"_time\":\"2026-10-19T00:30:00.000Z\",\"action\":\"failure\",\"bytes\":7,\"dataset\":\"authentication\",\"query\":\"dns7.example\",\"response_code\":3,\"source\":\"synthetic/a/authentication\",\"sourcetype\":\"my:authentication\",\"src_ip\":\"192.0.2.7\",\"tags\":[],\"typed_bool\":false,\"typed_string\":\"10\"}"
+        }
+      ],
+      "physical_matched_rows": 6,
+      "order_defined": false,
+      "engine_comparison": "unrun"
+    },
+    {
+      "id": "source-boolean-2",
+      "spl": "index=firewall sourcetype=my:firewall action=deny",
+      "sql_template": "SELECT * FROM ?? WHERE dataset = ? AND sourcetype = ? AND action = ?",
+      "sql_args": [
+        "fixture_authorized",
+        "firewall",
+        "my:firewall",
+        "deny"
+      ],
+      "kql": "let Events=datatable(dataset:string, sourcetype:string, action:string, user:string, bytes:long, _time:datetime, src_ip:string, query:string, response_code:long, event_id:string) []; Events | where dataset == \"firewall\" and sourcetype == \"my:firewall\" and action == \"deny\"",
+      "expected_receipt_ids": [
+        "a08",
+        "a10"
+      ],
+      "expected_logical_rows": [
+        {
+          "_time": "2026-10-19T00:30:00.000Z",
+          "dataset": "firewall",
+          "sourcetype": "my:firewall",
+          "source": "synthetic/a/firewall",
+          "action": "deny",
+          "user": "bob",
+          "bytes": 8,
+          "src_ip": "192.0.2.8",
+          "query": "dns8.example",
+          "response_code": 0,
+          "tags": [
+            "red",
+            "blue"
+          ],
+          "typed_string": "10",
+          "typed_bool": true,
+          "tenant": "a",
+          "event_id": "a08",
+          "delivery_id": "a08-1",
+          "_raw": "{\"_time\":\"2026-10-19T00:30:00.000Z\",\"action\":\"deny\",\"bytes\":8,\"dataset\":\"firewall\",\"query\":\"dns8.example\",\"response_code\":0,\"source\":\"synthetic/a/firewall\",\"sourcetype\":\"my:firewall\",\"src_ip\":\"192.0.2.8\",\"tags\":[\"red\",\"blue\"],\"typed_bool\":true,\"typed_string\":\"10\",\"user\":\"bob\"}"
+        },
+        {
+          "_time": "2026-10-19T00:30:00.000Z",
+          "dataset": "firewall",
+          "sourcetype": "my:firewall",
+          "source": "synthetic/a/firewall",
+          "action": "deny",
+          "user": "bob",
+          "bytes": 10,
+          "src_ip": "192.0.2.10",
+          "query": "dns10.example",
+          "response_code": 0,
+          "tags": [
+            "red",
+            "blue"
+          ],
+          "typed_string": "10",
+          "typed_bool": true,
+          "tenant": "a",
+          "event_id": "a10",
+          "delivery_id": "a10-1",
+          "_raw": "{\"_time\":\"2026-10-19T00:30:00.000Z\",\"action\":\"deny\",\"bytes\":10,\"dataset\":\"firewall\",\"query\":\"dns10.example\",\"response_code\":0,\"source\":\"synthetic/a/firewall\",\"sourcetype\":\"my:firewall\",\"src_ip\":\"192.0.2.10\",\"tags\":[\"red\",\"blue\"],\"typed_bool\":true,\"typed_string\":\"10\",\"user\":\"bob\"}"
+        }
+      ],
+      "physical_matched_rows": 2,
+      "order_defined": false,
+      "engine_comparison": "unrun"
+    },
+    {
+      "id": "where-1",
+      "spl": "index=authentication | where bytes >= 10",
+      "sql_template": "SELECT * FROM ?? WHERE dataset = ? AND bytes >= ?",
+      "sql_args": [
+        "fixture_authorized",
+        "authentication",
+        10
+      ],
+      "kql": "let Events=datatable(dataset:string, sourcetype:string, action:string, user:string, bytes:long, _time:datetime, src_ip:string, query:string, response_code:long, event_id:string) []; Events | where dataset == \"authentication\" | where bytes >= 10",
+      "expected_receipt_ids": [
+        "a02",
+        "a03",
+        "a04"
+      ],
+      "expected_logical_rows": [
+        {
+          "_time": "2026-10-19T00:00:00.000Z",
+          "dataset": "authentication",
+          "sourcetype": "my:authentication",
+          "source": "synthetic/a/authentication",
+          "action": "success",
+          "user": "Alice",
+          "bytes": 20,
+          "src_ip": "192.0.2.2",
+          "query": "dns2.example",
+          "response_code": 0,
+          "tags": [
+            "red",
+            "blue"
+          ],
+          "typed_string": "10",
+          "typed_bool": true,
+          "tenant": "a",
+          "event_id": "a02",
+          "delivery_id": "a02-1",
+          "_raw": "{\"_time\":\"2026-10-19T00:00:00.000Z\",\"action\":\"success\",\"bytes\":20,\"dataset\":\"authentication\",\"query\":\"dns2.example\",\"response_code\":0,\"source\":\"synthetic/a/authentication\",\"sourcetype\":\"my:authentication\",\"src_ip\":\"192.0.2.2\",\"tags\":[\"red\",\"blue\"],\"typed_bool\":true,\"typed_string\":\"10\",\"user\":\"Alice\"}"
+        },
+        {
+          "_time": "2026-10-19T00:00:00.000Z",
+          "dataset": "authentication",
+          "sourcetype": "my:authentication",
+          "source": "synthetic/a/authentication",
+          "action": "success",
+          "user": "Alice",
+          "bytes": 20,
+          "src_ip": "192.0.2.2",
+          "query": "dns2.example",
+          "response_code": 0,
+          "tags": [
+            "red",
+            "blue"
+          ],
+          "typed_string": "10",
+          "typed_bool": true,
+          "tenant": "a",
+          "event_id": "a03",
+          "delivery_id": "a03-1",
+          "_raw": "{\"_time\":\"2026-10-19T00:00:00.000Z\",\"action\":\"success\",\"bytes\":20,\"dataset\":\"authentication\",\"query\":\"dns2.example\",\"response_code\":0,\"source\":\"synthetic/a/authentication\",\"sourcetype\":\"my:authentication\",\"src_ip\":\"192.0.2.2\",\"tags\":[\"red\",\"blue\"],\"typed_bool\":true,\"typed_string\":\"10\",\"user\":\"Alice\"}"
+        },
+        {
+          "_time": "2026-10-19T00:59:59.999Z",
+          "dataset": "authentication",
+          "sourcetype": "my:authentication",
+          "source": "synthetic/a/authentication",
+          "action": "success",
+          "user": "alice",
+          "bytes": 20,
+          "src_ip": "192.0.2.4",
+          "query": "dns4.example",
+          "response_code": 0,
+          "tags": [
+            "red",
+            "blue"
+          ],
+          "typed_string": "10",
+          "typed_bool": true,
+          "tenant": "a",
+          "event_id": "a04",
+          "delivery_id": "a04-1",
+          "_raw": "{\"_time\":\"2026-10-19T00:59:59.999Z\",\"action\":\"success\",\"bytes\":20,\"dataset\":\"authentication\",\"query\":\"dns4.example\",\"response_code\":0,\"source\":\"synthetic/a/authentication\",\"sourcetype\":\"my:authentication\",\"src_ip\":\"192.0.2.4\",\"tags\":[\"red\",\"blue\"],\"typed_bool\":true,\"typed_string\":\"10\",\"user\":\"alice\"}"
+        }
+      ],
+      "physical_matched_rows": 3,
+      "order_defined": false,
+      "engine_comparison": "unrun"
+    },
+    {
+      "id": "where-2",
+      "spl": "index=dns | where response_code = 0",
+      "sql_template": "SELECT * FROM ?? WHERE dataset = ? AND response_code = ?",
+      "sql_args": [
+        "fixture_authorized",
+        "dns",
+        0
+      ],
+      "kql": "let Events=datatable(dataset:string, sourcetype:string, action:string, user:string, bytes:long, _time:datetime, src_ip:string, query:string, response_code:long, event_id:string) []; Events | where dataset == \"dns\" | where response_code == 0",
+      "expected_receipt_ids": [
+        "a12",
+        "a14"
+      ],
+      "expected_logical_rows": [
+        {
+          "_time": "2026-10-19T00:30:00.000Z",
+          "dataset": "dns",
+          "sourcetype": "my:dns",
+          "source": "synthetic/a/dns",
+          "action": "deny",
+          "user": "bob",
+          "bytes": 12,
+          "src_ip": "192.0.2.12",
+          "query": "literal*%_.example",
+          "response_code": 0,
+          "tags": [
+            "red",
+            "blue"
+          ],
+          "typed_string": "10",
+          "typed_bool": true,
+          "tenant": "a",
+          "event_id": "a12",
+          "delivery_id": "a12-1",
+          "_raw": "{\"_time\":\"2026-10-19T00:30:00.000Z\",\"action\":\"deny\",\"bytes\":12,\"dataset\":\"dns\",\"query\":\"literal*%_.example\",\"response_code\":0,\"source\":\"synthetic/a/dns\",\"sourcetype\":\"my:dns\",\"src_ip\":\"192.0.2.12\",\"tags\":[\"red\",\"blue\"],\"typed_bool\":true,\"typed_string\":\"10\",\"user\":\"bob\"}"
+        },
+        {
+          "_time": "2026-10-19T00:30:00.000Z",
+          "dataset": "dns",
+          "sourcetype": "my:dns",
+          "source": "synthetic/a/dns",
+          "action": "deny",
+          "user": "bob",
+          "bytes": 14,
+          "src_ip": "192.0.2.14",
+          "query": "dns14.example",
+          "response_code": 0,
+          "tags": [
+            "red",
+            "blue"
+          ],
+          "typed_string": "10",
+          "typed_bool": true,
+          "tenant": "a",
+          "event_id": "a14",
+          "delivery_id": "a14-1",
+          "_raw": "{\"_time\":\"2026-10-19T00:30:00.000Z\",\"action\":\"deny\",\"bytes\":14,\"dataset\":\"dns\",\"query\":\"dns14.example\",\"response_code\":0,\"source\":\"synthetic/a/dns\",\"sourcetype\":\"my:dns\",\"src_ip\":\"192.0.2.14\",\"tags\":[\"red\",\"blue\"],\"typed_bool\":true,\"typed_string\":\"10\",\"user\":\"bob\"}"
+        }
+      ],
+      "physical_matched_rows": 2,
+      "order_defined": false,
+      "engine_comparison": "unrun"
+    },
+    {
+      "id": "fields-table-1",
+      "spl": "index=authentication | fields _time user action",
+      "sql_template": "SELECT _time, user, action FROM ?? WHERE dataset = ?",
+      "sql_args": [
+        "fixture_authorized",
+        "authentication"
+      ],
+      "kql": "let Events=datatable(dataset:string, sourcetype:string, action:string, user:string, bytes:long, _time:datetime, src_ip:string, query:string, response_code:long, event_id:string) []; Events | where dataset == \"authentication\" | project _time, user, action",
+      "expected_receipt_ids": [
+        "a02",
+        "a03",
+        "a04",
+        "a06",
+        "a07"
+      ],
+      "expected_logical_rows": [
+        {
+          "_time": "2026-10-19T00:00:00.000Z",
+          "user": "Alice",
+          "action": "success"
+        },
+        {
+          "_time": "2026-10-19T00:00:00.000Z",
+          "user": "Alice",
+          "action": "success"
+        },
+        {
+          "_time": "2026-10-19T00:59:59.999Z",
+          "user": "alice",
+          "action": "success"
+        },
+        {
+          "_time": "2026-10-19T00:30:00.000Z",
+          "user": null,
+          "action": "success"
+        },
+        {
+          "_time": "2026-10-19T00:30:00.000Z",
+          "user": {
+            "missing": true
+          },
+          "action": "failure"
+        }
+      ],
+      "physical_matched_rows": 6,
+      "order_defined": false,
+      "engine_comparison": "unrun"
+    },
+    {
+      "id": "fields-table-2",
+      "spl": "index=dns | table query response_code",
+      "sql_template": "SELECT query, response_code FROM ?? WHERE dataset = ?",
+      "sql_args": [
+        "fixture_authorized",
+        "dns"
+      ],
+      "kql": "let Events=datatable(dataset:string, sourcetype:string, action:string, user:string, bytes:long, _time:datetime, src_ip:string, query:string, response_code:long, event_id:string) []; Events | where dataset == \"dns\" | project query, response_code",
+      "expected_receipt_ids": [
+        "a12",
+        "a13",
+        "a14",
+        "a15"
+      ],
+      "expected_logical_rows": [
+        {
+          "query": "literal*%_.example",
+          "response_code": 0
+        },
+        {
+          "query": "dns13.example",
+          "response_code": 3
+        },
+        {
+          "query": "dns14.example",
+          "response_code": 0
+        },
+        {
+          "query": "dns15.example",
+          "response_code": 3
+        }
+      ],
+      "physical_matched_rows": 4,
+      "order_defined": false,
+      "engine_comparison": "unrun"
+    },
+    {
+      "id": "rename-1",
+      "spl": "index=authentication | rename user AS principal | table principal",
+      "sql_template": "SELECT user AS principal FROM ?? WHERE dataset = ?",
+      "sql_args": [
+        "fixture_authorized",
+        "authentication"
+      ],
+      "kql": "let Events=datatable(dataset:string, sourcetype:string, action:string, user:string, bytes:long, _time:datetime, src_ip:string, query:string, response_code:long, event_id:string) []; Events | where dataset == \"authentication\" | project-rename principal=user | project principal",
+      "expected_receipt_ids": [
+        "a02",
+        "a03",
+        "a04",
+        "a06",
+        "a07"
+      ],
+      "expected_logical_rows": [
+        {
+          "principal": "Alice"
+        },
+        {
+          "principal": "Alice"
+        },
+        {
+          "principal": "alice"
+        },
+        {
+          "principal": null
+        },
+        {
+          "principal": {
+            "missing": true
+          }
+        }
+      ],
+      "physical_matched_rows": 6,
+      "order_defined": false,
+      "engine_comparison": "unrun"
+    },
+    {
+      "id": "rename-2",
+      "spl": "index=firewall | rename src_ip AS source_ip | table source_ip action",
+      "sql_template": "SELECT src_ip AS source_ip, action FROM ?? WHERE dataset = ?",
+      "sql_args": [
+        "fixture_authorized",
+        "firewall"
+      ],
+      "kql": "let Events=datatable(dataset:string, sourcetype:string, action:string, user:string, bytes:long, _time:datetime, src_ip:string, query:string, response_code:long, event_id:string) []; Events | where dataset == \"firewall\" | project-rename source_ip=src_ip | project source_ip, action",
+      "expected_receipt_ids": [
+        "a08",
+        "a09",
+        "a10",
+        "a11"
+      ],
+      "expected_logical_rows": [
+        {
+          "source_ip": "192.0.2.8",
+          "action": "deny"
+        },
+        {
+          "source_ip": "192.0.2.9",
+          "action": "allow"
+        },
+        {
+          "source_ip": "192.0.2.10",
+          "action": "deny"
+        },
+        {
+          "source_ip": "192.0.2.11",
+          "action": "allow"
+        }
+      ],
+      "physical_matched_rows": 4,
+      "order_defined": false,
+      "engine_comparison": "unrun"
+    },
+    {
+      "id": "stats-count-group-1",
+      "spl": "index=authentication | stats count",
+      "sql_template": "SELECT count() AS count FROM ?? WHERE dataset = ?",
+      "sql_args": [
+        "fixture_authorized",
+        "authentication"
+      ],
+      "kql": "let Events=datatable(dataset:string, sourcetype:string, action:string, user:string, bytes:long, _time:datetime, src_ip:string, query:string, response_code:long, event_id:string) []; Events | where dataset == \"authentication\" | count",
+      "expected_receipt_ids": [
+        "a02",
+        "a03",
+        "a04",
+        "a06",
+        "a07"
+      ],
+      "expected_logical_rows": [
+        {
+          "count": 5
+        }
+      ],
+      "physical_matched_rows": 6,
+      "order_defined": false,
+      "engine_comparison": "unrun"
+    },
+    {
+      "id": "stats-count-group-2",
+      "spl": "index=firewall | stats count by action",
+      "sql_template": "SELECT action, count() AS count FROM ?? WHERE dataset = ? GROUP BY action",
+      "sql_args": [
+        "fixture_authorized",
+        "firewall"
+      ],
+      "kql": "let Events=datatable(dataset:string, sourcetype:string, action:string, user:string, bytes:long, _time:datetime, src_ip:string, query:string, response_code:long, event_id:string) []; Events | where dataset == \"firewall\" | summarize count=count() by action",
+      "expected_receipt_ids": [
+        "a08",
+        "a09",
+        "a10",
+        "a11"
+      ],
+      "expected_logical_rows": [
+        {
+          "action": "deny",
+          "count": 2
+        },
+        {
+          "action": "allow",
+          "count": 2
+        }
+      ],
+      "physical_matched_rows": 4,
+      "order_defined": false,
+      "engine_comparison": "unrun"
+    },
+    {
+      "id": "sort-head-1",
+      "spl": "index=authentication | sort -bytes +_time +event_id | head 3",
+      "sql_template": "SELECT * FROM ?? WHERE dataset = ? ORDER BY bytes DESC, _time ASC, event_id ASC LIMIT ?",
+      "sql_args": [
+        "fixture_authorized",
+        "authentication",
+        3
+      ],
+      "kql": "let Events=datatable(dataset:string, sourcetype:string, action:string, user:string, bytes:long, _time:datetime, src_ip:string, query:string, response_code:long, event_id:string) []; Events | where dataset == \"authentication\" | order by bytes desc, _time asc, event_id asc | take 3",
+      "expected_receipt_ids": [
+        "a02",
+        "a03",
+        "a04"
+      ],
+      "expected_logical_rows": [
+        {
+          "_time": "2026-10-19T00:00:00.000Z",
+          "dataset": "authentication",
+          "sourcetype": "my:authentication",
+          "source": "synthetic/a/authentication",
+          "action": "success",
+          "user": "Alice",
+          "bytes": 20,
+          "src_ip": "192.0.2.2",
+          "query": "dns2.example",
+          "response_code": 0,
+          "tags": [
+            "red",
+            "blue"
+          ],
+          "typed_string": "10",
+          "typed_bool": true,
+          "tenant": "a",
+          "event_id": "a02",
+          "delivery_id": "a02-1",
+          "_raw": "{\"_time\":\"2026-10-19T00:00:00.000Z\",\"action\":\"success\",\"bytes\":20,\"dataset\":\"authentication\",\"query\":\"dns2.example\",\"response_code\":0,\"source\":\"synthetic/a/authentication\",\"sourcetype\":\"my:authentication\",\"src_ip\":\"192.0.2.2\",\"tags\":[\"red\",\"blue\"],\"typed_bool\":true,\"typed_string\":\"10\",\"user\":\"Alice\"}"
+        },
+        {
+          "_time": "2026-10-19T00:00:00.000Z",
+          "dataset": "authentication",
+          "sourcetype": "my:authentication",
+          "source": "synthetic/a/authentication",
+          "action": "success",
+          "user": "Alice",
+          "bytes": 20,
+          "src_ip": "192.0.2.2",
+          "query": "dns2.example",
+          "response_code": 0,
+          "tags": [
+            "red",
+            "blue"
+          ],
+          "typed_string": "10",
+          "typed_bool": true,
+          "tenant": "a",
+          "event_id": "a03",
+          "delivery_id": "a03-1",
+          "_raw": "{\"_time\":\"2026-10-19T00:00:00.000Z\",\"action\":\"success\",\"bytes\":20,\"dataset\":\"authentication\",\"query\":\"dns2.example\",\"response_code\":0,\"source\":\"synthetic/a/authentication\",\"sourcetype\":\"my:authentication\",\"src_ip\":\"192.0.2.2\",\"tags\":[\"red\",\"blue\"],\"typed_bool\":true,\"typed_string\":\"10\",\"user\":\"Alice\"}"
+        },
+        {
+          "_time": "2026-10-19T00:59:59.999Z",
+          "dataset": "authentication",
+          "sourcetype": "my:authentication",
+          "source": "synthetic/a/authentication",
+          "action": "success",
+          "user": "alice",
+          "bytes": 20,
+          "src_ip": "192.0.2.4",
+          "query": "dns4.example",
+          "response_code": 0,
+          "tags": [
+            "red",
+            "blue"
+          ],
+          "typed_string": "10",
+          "typed_bool": true,
+          "tenant": "a",
+          "event_id": "a04",
+          "delivery_id": "a04-1",
+          "_raw": "{\"_time\":\"2026-10-19T00:59:59.999Z\",\"action\":\"success\",\"bytes\":20,\"dataset\":\"authentication\",\"query\":\"dns4.example\",\"response_code\":0,\"source\":\"synthetic/a/authentication\",\"sourcetype\":\"my:authentication\",\"src_ip\":\"192.0.2.4\",\"tags\":[\"red\",\"blue\"],\"typed_bool\":true,\"typed_string\":\"10\",\"user\":\"alice\"}"
+        }
+      ],
+      "physical_matched_rows": 3,
+      "order_defined": true,
+      "engine_comparison": "unrun"
+    },
+    {
+      "id": "sort-head-2",
+      "spl": "index=dns | sort +query +event_id | head 2",
+      "sql_template": "SELECT * FROM ?? WHERE dataset = ? ORDER BY query ASC, event_id ASC LIMIT ?",
+      "sql_args": [
+        "fixture_authorized",
+        "dns",
+        2
+      ],
+      "kql": "let Events=datatable(dataset:string, sourcetype:string, action:string, user:string, bytes:long, _time:datetime, src_ip:string, query:string, response_code:long, event_id:string) []; Events | where dataset == \"dns\" | order by query asc, event_id asc | take 2",
+      "expected_receipt_ids": [
+        "a13",
+        "a14"
+      ],
+      "expected_logical_rows": [
+        {
+          "_time": "2026-10-19T00:30:00.000Z",
+          "dataset": "dns",
+          "sourcetype": "my:dns",
+          "source": "synthetic/a/dns",
+          "action": "allow",
+          "user": "bob",
+          "bytes": 13,
+          "src_ip": "192.0.2.13",
+          "query": "dns13.example",
+          "response_code": 3,
+          "tags": [],
+          "typed_string": "10",
+          "typed_bool": false,
+          "tenant": "a",
+          "event_id": "a13",
+          "delivery_id": "a13-1",
+          "_raw": "{\"_time\":\"2026-10-19T00:30:00.000Z\",\"action\":\"allow\",\"bytes\":13,\"dataset\":\"dns\",\"query\":\"dns13.example\",\"response_code\":3,\"source\":\"synthetic/a/dns\",\"sourcetype\":\"my:dns\",\"src_ip\":\"192.0.2.13\",\"tags\":[],\"typed_bool\":false,\"typed_string\":\"10\",\"user\":\"bob\"}"
+        },
+        {
+          "_time": "2026-10-19T00:30:00.000Z",
+          "dataset": "dns",
+          "sourcetype": "my:dns",
+          "source": "synthetic/a/dns",
+          "action": "deny",
+          "user": "bob",
+          "bytes": 14,
+          "src_ip": "192.0.2.14",
+          "query": "dns14.example",
+          "response_code": 0,
+          "tags": [
+            "red",
+            "blue"
+          ],
+          "typed_string": "10",
+          "typed_bool": true,
+          "tenant": "a",
+          "event_id": "a14",
+          "delivery_id": "a14-1",
+          "_raw": "{\"_time\":\"2026-10-19T00:30:00.000Z\",\"action\":\"deny\",\"bytes\":14,\"dataset\":\"dns\",\"query\":\"dns14.example\",\"response_code\":0,\"source\":\"synthetic/a/dns\",\"sourcetype\":\"my:dns\",\"src_ip\":\"192.0.2.14\",\"tags\":[\"red\",\"blue\"],\"typed_bool\":true,\"typed_string\":\"10\",\"user\":\"bob\"}"
+        }
+      ],
+      "physical_matched_rows": 2,
+      "order_defined": true,
+      "engine_comparison": "unrun"
+    }
+  ],
+  "negatives": [
+    {
+      "id": "unknown-command",
+      "spl": "index=authentication | frobnicate x",
+      "required_error": "UNSUPPORTED_COMMAND",
+      "implementation_status": "unrun"
+    },
+    {
+      "id": "transaction",
+      "spl": "index=authentication | transaction user",
+      "required_error": "UNSUPPORTED_COMMAND",
+      "implementation_status": "unrun"
+    },
+    {
+      "id": "subsearch",
+      "spl": "index=authentication [search index=firewall]",
+      "required_error": "UNSUPPORTED_SUBSEARCH",
+      "implementation_status": "unrun"
+    },
+    {
+      "id": "tstats",
+      "spl": "| tstats count from datamodel=Authentication",
+      "required_error": "UNSUPPORTED_COMMAND",
+      "implementation_status": "unrun"
+    },
+    {
+      "id": "missing-macro",
+      "spl": "index=authentication `missing_macro`",
+      "required_error": "MISSING_MACRO",
+      "implementation_status": "unrun"
+    },
+    {
+      "id": "missing-lookup",
+      "spl": "index=authentication | lookup missing_lookup user",
+      "required_error": "MISSING_LOOKUP",
+      "implementation_status": "unrun"
+    },
+    {
+      "id": "unmapped-field",
+      "spl": "index=authentication | where missing_field=1",
+      "required_error": "UNMAPPED_FIELD",
+      "implementation_status": "unrun"
+    },
+    {
+      "id": "unauthorized-dataset",
+      "spl": "index=tenant_b_authentication",
+      "required_error": "UNAUTHORIZED_DATASET",
+      "implementation_status": "unrun"
+    }
+  ]
+}

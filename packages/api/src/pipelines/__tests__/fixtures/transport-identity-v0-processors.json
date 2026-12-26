@@ -1,0 +1,46 @@
+{
+  "logs": {
+    "error_mode": "propagate",
+    "log_statements": [
+      {
+        "context": "log",
+        "statements": [
+          "delete_matching_keys(resource.attributes, \"^clicksec[.](event_id|event_id_version|replay_command_id|team_id|pipeline_id|source_name)$\")",
+          "delete_matching_keys(scope.attributes, \"^clicksec[.](event_id|event_id_version|replay_command_id|team_id|pipeline_id|source_name)$\")",
+          "delete_matching_keys(log.attributes, \"^clicksec[.]source_name$\")",
+          "set(log.cache[\"clicksec_id_5\"], Concat([String(Len(String(log.attributes[\"service.instance.id\"]))), \":\", String(log.attributes[\"service.instance.id\"])], \"\")) where log.attributes[\"service.instance.id\"] != nil",
+          "set(log.cache[\"clicksec_id_5\"], \"-\") where log.attributes[\"service.instance.id\"] == nil",
+          "set(log.cache[\"clicksec_id_11\"], Concat([String(Len(String(log.body))), \":\", String(log.body)], \"\")) where log.body != nil",
+          "set(log.cache[\"clicksec_id_11\"], \"-\") where log.body == nil",
+          "set(log.attributes[\"clicksec.event_id\"], SHA256(Concat([Concat([String(Len(String(\"clicksec.transport-id.v0\"))), \":\", String(\"clicksec.transport-id.v0\")], \"\"), Concat([String(Len(String(\"aaaaaaaaaaaaaaaaaaaaaaaa\"))), \":\", String(\"aaaaaaaaaaaaaaaaaaaaaaaa\")], \"\"), Concat([String(Len(String(\"bbbbbbbbbbbbbbbbbbbbbbbb/file-original\"))), \":\", String(\"bbbbbbbbbbbbbbbbbbbbbbbb/file-original\")], \"\"), Concat([String(Len(String(\"logs\"))), \":\", String(\"logs\")], \"\"), Concat([String(Len(String(\"otel\"))), \":\", String(\"otel\")], \"\"), log.cache[\"clicksec_id_5\"], Concat([String(Len(String(log.time_unix_nano))), \":\", String(log.time_unix_nano)], \"\"), Concat([String(Len(String(log.observed_time_unix_nano))), \":\", String(log.observed_time_unix_nano)], \"\"), Concat([String(Len(String(log.trace_id))), \":\", String(log.trace_id)], \"\"), Concat([String(Len(String(log.span_id))), \":\", String(log.span_id)], \"\"), Concat([String(Len(String(log.severity_number))), \":\", String(log.severity_number)], \"\"), log.cache[\"clicksec_id_11\"]], \"|\")))",
+          "set(log.attributes[\"clicksec.event_id_version\"], \"clicksec.transport-id.v0\")",
+          "set(log.attributes[\"clicksec.team_id\"], \"aaaaaaaaaaaaaaaaaaaaaaaa\")",
+          "set(log.attributes[\"clicksec.pipeline_id\"], \"bbbbbbbbbbbbbbbbbbbbbbbb\")",
+          "set(log.attributes[\"clicksec.source_name\"], \"file-original\")",
+          "delete_matching_keys(log.attributes, \"^clicksec[.]replay_command_id$\")"
+        ]
+      }
+    ]
+  },
+  "traces": {
+    "error_mode": "propagate",
+    "trace_statements": [
+      {
+        "context": "span",
+        "statements": [
+          "delete_matching_keys(resource.attributes, \"^clicksec[.](event_id|event_id_version|replay_command_id|team_id|pipeline_id|source_name)$\")",
+          "delete_matching_keys(scope.attributes, \"^clicksec[.](event_id|event_id_version|replay_command_id|team_id|pipeline_id|source_name)$\")",
+          "delete_matching_keys(span.attributes, \"^clicksec[.]source_name$\")",
+          "delete_matching_keys(span.attributes, \"^clicksec[.](event_id|event_id_version|team_id|pipeline_id|source_name)$\")",
+          "delete_matching_keys(span.attributes, \"^clicksec[.]replay_command_id$\")",
+          "set(span.cache[\"clicksec_id_5\"], Concat([String(Len(String(span.attributes[\"service.instance.id\"]))), \":\", String(span.attributes[\"service.instance.id\"])], \"\")) where span.attributes[\"service.instance.id\"] != nil",
+          "set(span.cache[\"clicksec_id_5\"], \"-\") where span.attributes[\"service.instance.id\"] == nil",
+          "set(span.attributes[\"clicksec.event_id\"], SHA256(Concat([Concat([String(Len(String(\"clicksec.transport-id.v0\"))), \":\", String(\"clicksec.transport-id.v0\")], \"\"), Concat([String(Len(String(\"aaaaaaaaaaaaaaaaaaaaaaaa\"))), \":\", String(\"aaaaaaaaaaaaaaaaaaaaaaaa\")], \"\"), Concat([String(Len(String(\"bbbbbbbbbbbbbbbbbbbbbbbb\"))), \":\", String(\"bbbbbbbbbbbbbbbbbbbbbbbb\")], \"\"), Concat([String(Len(String(\"traces\"))), \":\", String(\"traces\")], \"\"), Concat([String(Len(String(\"otel\"))), \":\", String(\"otel\")], \"\"), span.cache[\"clicksec_id_5\"], Concat([String(Len(String(span.start_time_unix_nano))), \":\", String(span.start_time_unix_nano)], \"\"), Concat([String(Len(String(span.end_time_unix_nano))), \":\", String(span.end_time_unix_nano)], \"\"), Concat([String(Len(String(span.trace_id))), \":\", String(span.trace_id)], \"\"), Concat([String(Len(String(span.span_id))), \":\", String(span.span_id)], \"\"), Concat([String(Len(String(span.name))), \":\", String(span.name)], \"\"), Concat([String(Len(String(span.attributes))), \":\", String(span.attributes)], \"\")], \"|\")))",
+          "set(span.attributes[\"clicksec.event_id_version\"], \"clicksec.transport-id.v0\")",
+          "set(span.attributes[\"clicksec.team_id\"], \"aaaaaaaaaaaaaaaaaaaaaaaa\")",
+          "set(span.attributes[\"clicksec.pipeline_id\"], \"bbbbbbbbbbbbbbbbbbbbbbbb\")"
+        ]
+      }
+    ]
+  }
+}

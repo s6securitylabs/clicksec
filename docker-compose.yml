@@ -1,0 +1,180 @@
+name: hdx-oss
+services:
+  # ONLY USED FOR DEMO SSL SETUP
+  # nginx:
+  #   image: nginx:1.27.3
+  #   volumes:
+  #     - ./docker/nginx/nginx.conf:/etc/nginx/nginx.conf
+  #     - ./docker/nginx/ssl:/etc/nginx/ssl
+  #     - .volumes/nginx_logs:/var/log/nginx
+  #   ports:
+  #     - 80:80
+  #     - 443:443
+  #   networks:
+  #     - internal
+  #   depends_on:
+  #     - app
+  db:
+    image: mongo:5.0.32-focal
+    volumes:
+      - .volumes/db:/data/db
+    # WARNING: Exposing the database port will make it accessible from outside the container,
+    # potentially allowing unauthorized access. If you uncomment the ports below,
+    # ensure to secure your database (e.g., with strong authentication, proper network rules, and firewalls).
+    # ports:
+    #   - 27017:27017
+    # Only the app needs MongoDB, so nothing else can reach it.
+    networks:
+      - app_database
+  otel-collector:
+    image: ${CH_IMAGE_REPO}/${NEXT_OTEL_COLLECTOR_IMAGE_NAME_DOCKERHUB}:${IMAGE_VERSION}
+    environment:
+      CLICKHOUSE_ENDPOINT: 'tcp://ch-server:9000?dial_timeout=10s'
+      CLICKHOUSE_USER: default
+      CLICKHOUSE_PASSWORD: ${CLICKSEC_CLICKHOUSE_PASSWORD:-}
+      HYPERDX_OTEL_EXPORTER_CLICKHOUSE_DATABASE: ${HYPERDX_OTEL_EXPORTER_CLICKHOUSE_DATABASE}
+      HYPERDX_LOG_LEVEL: ${HYPERDX_LOG_LEVEL}
+      OPAMP_SERVER_URL: 'http://app:${HYPERDX_OPAMP_PORT}'
+      # TODO: use new schema
+      HYPERDX_OTEL_EXPORTER_CREATE_LEGACY_SCHEMA: 'true'
+      # Uncomment to enable PromQL schema (must match app service's ENABLE_PROMQL)
+      # ENABLE_PROMQL: 'true'
+    ports:
+      - '13133:13133' # health_check extension
+      - '24225:24225' # fluentd receiver
+      - '4317:4317' # OTLP gRPC receiver
+      - '4318:4318' # OTLP http receiver
+      - '8888:8888' # metrics extension
+    restart: always
+    networks:
+      - internal
+    volumes:
+      - otel_gateway_queues:/var/lib/clicksec/queues/gateway
+    depends_on:
+      - ch-server
+  app:
+    image: ${HDX_IMAGE_REPO}/${IMAGE_NAME_DOCKERHUB}:${IMAGE_VERSION}
+    ports:
+      - ${HYPERDX_API_PORT}:${HYPERDX_API_PORT}
+      - ${HYPERDX_APP_PORT}:${HYPERDX_APP_PORT}
+    environment:
+      FRONTEND_URL: ${HYPERDX_APP_URL}:${HYPERDX_APP_PORT}
+      HYPERDX_API_KEY: ${HYPERDX_API_KEY}
+      HYPERDX_API_PORT: ${HYPERDX_API_PORT}
+      HYPERDX_APP_PORT: ${HYPERDX_APP_PORT}
+      HYPERDX_APP_URL: ${HYPERDX_APP_URL}
+      HYPERDX_LOG_LEVEL: ${HYPERDX_LOG_LEVEL}
+      # A long random value of your own. Changing it signs everyone out once.
+      # Without one, a new installation does not start.
+      EXPRESS_SESSION_SECRET: ${EXPRESS_SESSION_SECRET:-}
+      MONGO_URI: 'mongodb://db:27017/hyperdx'
+      OIDC_ISSUER_URL: ${OIDC_ISSUER_URL:-}
+      OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
+      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}
+      OIDC_CALLBACK_URL: ${OIDC_CALLBACK_URL:-}
+      OIDC_BOOTSTRAP_EMAIL: ${OIDC_BOOTSTRAP_EMAIL:-}
+      OIDC_PROVIDER_NAME: ${OIDC_PROVIDER_NAME:-Keycloak}
+      OIDC_ALLOW_INSECURE_ISSUER: ${OIDC_ALLOW_INSECURE_ISSUER:-false}
+      SERVER_URL: http://127.0.0.1:${HYPERDX_API_PORT}
+      OPAMP_PORT: ${HYPERDX_OPAMP_PORT}
+      OTEL_EXPORTER_OTLP_ENDPOINT: 'http://otel-collector:4318'
+      # Per-signal OTLP endpoints (override OTEL_EXPORTER_OTLP_ENDPOINT for individual signals)
+      # OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: 'http://otel-collector:4318/v1/traces'
+      # OTEL_EXPORTER_OTLP_METRICS_ENDPOINT: 'http://otel-collector:4318/v1/metrics'
+      # OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: 'http://otel-collector:4318/v1/logs'
+      OTEL_SERVICE_NAME: 'hdx-oss-app'
+      # Telemetry from users' browsers. Off unless you set an address that those
+      # browsers can reach. It never falls back to the internal address above.
+      NEXT_PUBLIC_OTEL_EXPORTER_OTLP_ENDPOINT: ${NEXT_PUBLIC_OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      # How much the API works on at once. See docs/operations.md.
+      CLICKSEC_API_MAX_REQUESTS: ${CLICKSEC_API_MAX_REQUESTS:-}
+      CLICKSEC_API_MAX_UNKNOWN_REQUESTS: ${CLICKSEC_API_MAX_UNKNOWN_REQUESTS:-}
+      CLICKSEC_API_MAX_CONNECTIONS: ${CLICKSEC_API_MAX_CONNECTIONS:-}
+      CLICKSEC_QUERY_PLACES_PER_PERSON: ${CLICKSEC_QUERY_PLACES_PER_PERSON:-}
+      CLICKSEC_QUERY_PLACES: ${CLICKSEC_QUERY_PLACES:-}
+      CLICKSEC_QUERY_WAITING: ${CLICKSEC_QUERY_WAITING:-}
+      CLICKSEC_QUERY_WAIT_SECONDS: ${CLICKSEC_QUERY_WAIT_SECONDS:-}
+      CLICKSEC_QUERY_MAX_RUNNING: ${CLICKSEC_QUERY_MAX_RUNNING:-}
+      CLICKSEC_QUERY_SECONDS: ${CLICKSEC_QUERY_SECONDS:-}
+      CLICKSEC_QUERY_MAX_SECONDS: ${CLICKSEC_QUERY_MAX_SECONDS:-}
+      CLICKSEC_QUERY_MAX_MEMORY_GB: ${CLICKSEC_QUERY_MAX_MEMORY_GB:-}
+      # 'true' lets you go back to a release before #98. See docs/operations.md.
+      CLICKSEC_KEEP_OLD_PASSWORD_HASHES: ${CLICKSEC_KEEP_OLD_PASSWORD_HASHES:-}
+      CLICKSEC_TRUSTED_PROXIES: ${CLICKSEC_TRUSTED_PROXIES:-}
+      # Comma-separated hostnames or exact IP literals that may receive webhooks.
+      # A name that leads to a private address needs an entry too.
+      WEBHOOK_HOSTNAME_ALLOWLIST: ${WEBHOOK_HOSTNAME_ALLOWLIST:-}
+      # Comma-separated hostnames or exact public IPs approved as pipeline destinations.
+      PIPELINE_DESTINATION_HOSTNAME_ALLOWLIST: ${PIPELINE_DESTINATION_HOSTNAME_ALLOWLIST:-}
+      # Uncomment the next two lines to enable PromQL (Prometheus-compatible metrics)
+      # ENABLE_PROMQL: 'true'
+      # NEXT_PUBLIC_ENABLE_PROMQL: 'true'
+      DEFAULT_CONNECTIONS:
+        '[{"name":"Local
+        ClickHouse","host":"http://ch-server:8123","username":"default","password":"${CLICKSEC_CLICKHOUSE_PASSWORD:-}"}]'
+      DEFAULT_SOURCES:
+        '[{"from":{"databaseName":"default","tableName":"otel_logs"},"kind":"log","timestampValueExpression":"Timestamp","name":"Logs","displayedTimestampValueExpression":"Timestamp","implicitColumnExpression":"Body","serviceNameExpression":"ServiceName","bodyExpression":"Body","eventAttributesExpression":"LogAttributes","resourceAttributesExpression":"ResourceAttributes","defaultTableSelectExpression":"Timestamp,ServiceName,SeverityText,Body","severityTextExpression":"SeverityText","traceIdExpression":"TraceId","spanIdExpression":"SpanId","metadataMaterializedViews":{"keyRollupTable":"otel_logs_key_rollup_15m","kvRollupTable":"otel_logs_kv_rollup_15m","granularity":"15
+        minute"},"connection":"Local
+        ClickHouse","traceSourceId":"Traces","sessionSourceId":"Sessions","metricSourceId":"Metrics"},{"from":{"databaseName":"default","tableName":"otel_traces"},"kind":"trace","timestampValueExpression":"Timestamp","name":"Traces","displayedTimestampValueExpression":"Timestamp","implicitColumnExpression":"SpanName","serviceNameExpression":"ServiceName","eventAttributesExpression":"SpanAttributes","resourceAttributesExpression":"ResourceAttributes","defaultTableSelectExpression":"Timestamp,ServiceName,StatusCode,round(Duration/1e6),SpanName","traceIdExpression":"TraceId","spanIdExpression":"SpanId","durationExpression":"Duration","durationPrecision":9,"parentSpanIdExpression":"ParentSpanId","spanNameExpression":"SpanName","spanKindExpression":"SpanKind","statusCodeExpression":"StatusCode","statusMessageExpression":"StatusMessage","metadataMaterializedViews":{"keyRollupTable":"otel_traces_key_rollup_15m","kvRollupTable":"otel_traces_kv_rollup_15m","granularity":"15
+        minute"},"connection":"Local
+        ClickHouse","logSourceId":"Logs","sessionSourceId":"Sessions","metricSourceId":"Metrics"},{"from":{"databaseName":"default","tableName":""},"kind":"metric","timestampValueExpression":"TimeUnix","name":"Metrics","resourceAttributesExpression":"ResourceAttributes","metricTables":{"gauge":"otel_metrics_gauge","histogram":"otel_metrics_histogram","sum":"otel_metrics_sum","_id":"682586a8b1f81924e628e808","id":"682586a8b1f81924e628e808"},"connection":"Local
+        ClickHouse","logSourceId":"Logs","traceSourceId":"Traces","sessionSourceId":"Sessions"},{"from":{"databaseName":"default","tableName":"hyperdx_sessions"},"kind":"session","timestampValueExpression":"TimestampTime","name":"Sessions","displayedTimestampValueExpression":"Timestamp","implicitColumnExpression":"Body","serviceNameExpression":"ServiceName","bodyExpression":"Body","eventAttributesExpression":"LogAttributes","resourceAttributesExpression":"ResourceAttributes","defaultTableSelectExpression":"Timestamp,ServiceName,SeverityText,Body","severityTextExpression":"SeverityText","traceIdExpression":"TraceId","spanIdExpression":"SpanId","connection":"Local
+        ClickHouse","logSourceId":"Logs","traceSourceId":"Traces","metricSourceId":"Metrics"}]'
+    networks:
+      - internal
+      - app_database
+    volumes:
+      - pipeline_keys:/var/lib/clicksec/keystore
+    depends_on:
+      - ch-server
+      - db
+  ch-server:
+    image: clickhouse/clickhouse-server:26.5-alpine
+    # WARNING: Exposing the database port will make it accessible from outside the container,
+    # potentially allowing unauthorized access. If you uncomment the ports below,
+    # ensure to secure your database (e.g., with strong authentication, proper network rules, and firewalls).
+    # ports:
+    #   - 8123:8123 # http api
+    #   - 9000:9000 # native
+    environment:
+      # Keeps the rights in users.xml. Without this the image replaces the user
+      # default by one that may do everything, also read from other servers.
+      CLICKHOUSE_SKIP_USER_SETUP: 1
+      # The password of the user default, for users.xml. It has to be here, also
+      # empty, for CLICKHOUSE_PASSWORD_FILE to work. It cannot hold & or <.
+      CLICKHOUSE_PASSWORD: ${CLICKSEC_CLICKHOUSE_PASSWORD:-}
+    # A new database needs a password. One that already holds data keeps working
+    # without, because the app has stored how it signs in.
+    entrypoint:
+      - bash
+      - -c
+      - |
+        password=$$CLICKHOUSE_PASSWORD
+        if [ -f "$$CLICKHOUSE_PASSWORD_FILE" ]; then password=$$(cat "$$CLICKHOUSE_PASSWORD_FILE"); fi
+        case "$$password$$CLICKSEC_LAKE_CLICKHOUSE_PASSWORD" in *['&<']*)
+          echo 'STOPPED: a ClickHouse password has the character & or < in it, and ClickHouse cannot start with that. Choose another CLICKSEC_CLICKHOUSE_PASSWORD or CLICKSEC_LAKE_CLICKHOUSE_PASSWORD: "openssl rand -hex 32" makes a good one. See "Passwords and keys" in docs/operations.md.' >&2
+          exit 1
+        esac
+        if [ -z "$$password" ]; then
+          if [ -d /var/lib/clickhouse/metadata ]; then
+            echo 'WARNING: ClickHouse has no password. To set one, see "Passwords and keys" in docs/operations.md.' >&2
+          else
+            echo 'STOPPED: ClickHouse has no password. Run "python3 scripts/deploy/make_settings.py" and start ClickSec with the command it shows. See docs/getting-started.md.' >&2
+            exit 1
+          fi
+        fi
+        exec /entrypoint.sh
+    volumes:
+      - ./docker/clickhouse/local/config.xml:/etc/clickhouse-server/config.xml
+      - ./docker/clickhouse/local/users.xml:/etc/clickhouse-server/users.xml
+      - .volumes/ch_data:/var/lib/clickhouse
+      - .volumes/ch_logs:/var/log/clickhouse-server
+    restart: on-failure
+    networks:
+      - internal
+networks:
+  internal:
+  app_database:
+volumes:
+  otel_gateway_queues:
+  pipeline_keys:

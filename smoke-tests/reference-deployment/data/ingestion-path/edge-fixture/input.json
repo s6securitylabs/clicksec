@@ -1,0 +1,42 @@
+{
+  "resourceLogs": [
+    {
+      "resource": {
+        "attributes": [
+          {
+            "key": "suite-id",
+            "value": {
+              "stringValue": "reference-deployment"
+            }
+          },
+          {
+            "key": "test-id",
+            "value": {
+              "stringValue": "edge-fixture"
+            }
+          },
+          {
+            "key": "service.name",
+            "value": {
+              "stringValue": "reference-smoke"
+            }
+          }
+        ]
+      },
+      "scopeLogs": [
+        {
+          "scope": {},
+          "logRecords": [
+            {
+              "timeUnixNano": "1901999580000000000",
+              "severityText": "INFO",
+              "body": {
+                "stringValue": "clicksec-reference-edge-fixture"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

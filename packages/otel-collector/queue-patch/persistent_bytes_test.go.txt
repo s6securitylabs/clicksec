@@ -1,0 +1,292 @@
+// Copyright The OpenTelemetry Authors
+// SPDX-License-Identifier: Apache-2.0
+// Modified by S6 Studios for ClickSec.
+
+package queue
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"maps"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/require"
+	"go.opentelemetry.io/otel/trace"
+	"google.golang.org/protobuf/proto"
+
+	"go.opentelemetry.io/collector/client"
+	"go.opentelemetry.io/collector/component"
+	"go.opentelemetry.io/collector/component/componenttest"
+	"go.opentelemetry.io/collector/config/configoptional"
+	"go.opentelemetry.io/collector/config/configstorage"
+	"go.opentelemetry.io/collector/exporter/exporterhelper/internal/experr"
+	"go.opentelemetry.io/collector/exporter/exporterhelper/internal/hosttest"
+	"go.opentelemetry.io/collector/exporter/exporterhelper/internal/request"
+	"go.opentelemetry.io/collector/pdata/pcommon"
+	"go.opentelemetry.io/collector/pdata/plog"
+	pdatareq "go.opentelemetry.io/collector/pdata/xpdata/request"
+	"go.opentelemetry.io/collector/pipeline"
+)
+
+type byteLogRequest struct{ logs plog.Logs }
+
+func (r *byteLogRequest) ItemsCount() int { return r.logs.LogRecordCount() }
+func (r *byteLogRequest) BytesSize() int  { return (&plog.ProtoMarshaler{}).LogsSize(r.logs) }
+func (*byteLogRequest) MergeSplit(context.Context, int, request.SizerType, request.Request) ([]request.Request, error) {
+	panic("unused")
+}
+
+// Exercise the same pdata request serializer used by packaged logsEncoding,
+// including real client metadata and span context, not just synthetic padding.
+type byteLogEncoding struct {
+	marshals   int
+	refs       int
+	marshalErr error
+}
+
+func (e *byteLogEncoding) Marshal(ctx context.Context, r *byteLogRequest) ([]byte, error) {
+	e.marshals++
+	if e.marshalErr != nil {
+		return nil, e.marshalErr
+	}
+	return pdatareq.MarshalLogs(ctx, r.logs)
+}
+func (e *byteLogEncoding) Unmarshal(raw []byte) (context.Context, *byteLogRequest, error) {
+	ctx, logs, err := pdatareq.UnmarshalLogs(raw)
+	if err != nil {
+		return nil, nil, err
+	}
+	return ctx, &byteLogRequest{logs: logs}, nil
+}
+// refs counts every Ref and Unref call. A persistent queue must make none.
+func (e *byteLogEncoding) Ref(*byteLogRequest)   { e.refs++ }
+func (e *byteLogEncoding) Unref(*byteLogRequest) { e.refs++ }
+
+func byteTestRequest() *byteLogRequest {
+	logs := plog.NewLogs()
+	record := logs.ResourceLogs().AppendEmpty().ScopeLogs().AppendEmpty().LogRecords().AppendEmpty()
+	record.Body().SetStr("original body")
+	record.SetTimestamp(pcommon.Timestamp(123456789))
+	return &byteLogRequest{logs: logs}
+}
+func byteTestContext() context.Context {
+	ctx := client.NewContext(context.Background(), client.Info{Metadata: client.NewMetadata(map[string][]string{"x-long-metadata": {strings.Repeat("header-value", 400)}})})
+	return trace.ContextWithSpanContext(ctx, trace.NewSpanContext(trace.SpanContextConfig{
+		TraceID: trace.TraceID{1, 2, 3}, SpanID: trace.SpanID{4, 5, 6}, TraceFlags: trace.FlagsSampled,
+	}))
+}
+func byteTestStart(t *testing.T, db *restoreTestStore, capacity int64, block bool, encoding *byteLogEncoding) (*persistentQueue[*byteLogRequest], *restoreTestClient, error) {
+	t.Helper()
+	pq := newPersistentQueue[*byteLogRequest](Settings[*byteLogRequest]{
+		StorageID: configoptional.Some(configstorage.ID(component.ID{})), ID: component.MustNewID("byte_test"), Signal: pipeline.SignalLogs,
+		Capacity: capacity, SizerType: request.SizerTypeBytes, BlockOnOverflow: block,
+		Encoding: encoding, ReferenceCounter: encoding, Telemetry: componenttest.NewNopTelemetrySettings(),
+	}).(*persistentQueue[*byteLogRequest])
+	storageClient := &restoreTestClient{db: db}
+	err := pq.Start(context.Background(), hosttest.NewHost(map[component.ID]component.Component{{}: &restoreTestExtension{client: storageClient}}))
+	return pq, storageClient, err
+}
+
+func TestClicksecPersistentBytesIncludeMetadataAndCompletion(t *testing.T) {
+	ctx, req := byteTestContext(), byteTestRequest()
+	raw, err := pdatareq.MarshalLogs(ctx, req.logs)
+	require.NoError(t, err)
+	require.Greater(t, len(raw), req.BytesSize()+4000)
+	db := &restoreTestStore{data: map[string][]byte{}, failAt: -1}
+	encoding := &byteLogEncoding{}
+	pq, _, err := byteTestStart(t, db, int64(2*len(raw)), false, encoding)
+	require.NoError(t, err)
+	for range 2 {
+		require.NoError(t, pq.Offer(ctx, req))
+	}
+	require.Equal(t, 2, encoding.marshals, "marshal exactly once per admission")
+	require.Equal(t, raw, db.data["0"])
+	require.Equal(t, int64(2*len(raw)), pq.Size())
+	require.ErrorIs(t, pq.Offer(ctx, req), ErrQueueIsFull)
+	require.Equal(t, int64(2*len(raw)), pq.Size())
+	for remaining := 1; remaining >= 0; remaining-- {
+		reqCtx, got, done, ok := pq.Read(context.Background())
+		require.True(t, ok)
+		require.Equal(t, int64((remaining+1)*len(raw)), pq.Size(), "dispatched bytes remain reserved until completion")
+		require.Equal(t, client.FromContext(ctx).Metadata.Get("x-long-metadata"), client.FromContext(reqCtx).Metadata.Get("x-long-metadata"))
+		require.Equal(t, trace.SpanContextFromContext(ctx), trace.SpanContextFromContext(reqCtx))
+		record := got.logs.ResourceLogs().At(0).ScopeLogs().At(0).LogRecords().At(0)
+		require.Equal(t, "original body", record.Body().Str())
+		require.Equal(t, pcommon.Timestamp(123456789), record.Timestamp())
+		done.OnDone(nil)
+		require.Equal(t, int64(remaining*len(raw)), pq.Size(), "subtract stored raw length, not telemetry BytesSize")
+	}
+	require.Zero(t, encoding.refs)
+	require.NoError(t, pq.Shutdown(context.Background()))
+}
+
+func TestClicksecPersistentBytesOversizeAndMarshalFailure(t *testing.T) {
+	ctx, req := byteTestContext(), byteTestRequest()
+	raw, err := pdatareq.MarshalLogs(ctx, req.logs)
+	require.NoError(t, err)
+	for _, block := range []bool{false, true} {
+		t.Run(fmt.Sprintf("block=%t", block), func(t *testing.T) {
+			db := &restoreTestStore{data: map[string][]byte{}, failAt: -1}
+			encoding := &byteLogEncoding{}
+			pq, _, err := byteTestStart(t, db, int64(len(raw)-1), block, encoding)
+			require.NoError(t, err)
+			before := maps.Clone(db.data)
+			ctxTimeout, cancel := context.WithTimeout(ctx, 50*time.Millisecond)
+			defer cancel()
+			require.ErrorIs(t, pq.Offer(ctxTimeout, req), ErrQueueIsFull, "oversized metadata must refuse even with blocking enabled")
+			require.Zero(t, pq.Size())
+			require.Equal(t, before, db.data)
+			encoding.marshalErr = errors.New("encoding refused")
+			require.ErrorIs(t, pq.Offer(ctx, req), encoding.marshalErr)
+			require.Zero(t, pq.Size())
+			require.Equal(t, before, db.data)
+			require.NoError(t, pq.Shutdown(context.Background()))
+		})
+	}
+}
+
+func TestClicksecPersistentBytesAdmissionRollback(t *testing.T) {
+	ctx, req := byteTestContext(), byteTestRequest()
+	for failAt := 0; failAt < 2; failAt++ {
+		t.Run(fmt.Sprintf("operation=%d", failAt), func(t *testing.T) {
+			db := &restoreTestStore{data: map[string][]byte{}, failAt: -1}
+			encoding := &byteLogEncoding{}
+			pq, _, err := byteTestStart(t, db, 100000, false, encoding)
+			require.NoError(t, err)
+			before := maps.Clone(db.data)
+			db.failAt = failAt
+			require.ErrorIs(t, pq.Offer(ctx, req), errRestoreTransaction)
+			require.Equal(t, before, db.data)
+			require.Zero(t, pq.Size())
+			require.Zero(t, pq.metadata.WriteIndex)
+			require.NoError(t, pq.Shutdown(context.Background()))
+		})
+	}
+}
+
+func TestClicksecPersistentBytesReconcileHistoricalCounter(t *testing.T) {
+	for _, dispatched := range []bool{false, true} {
+		for _, oldSize := range []int64{1, 999999} {
+			t.Run(fmt.Sprintf("dispatched=%t/old=%d", dispatched, oldSize), func(t *testing.T) {
+				ctx, req := byteTestContext(), byteTestRequest()
+				raw, err := pdatareq.MarshalLogs(ctx, req.logs)
+				require.NoError(t, err)
+				db := &restoreTestStore{data: map[string][]byte{"0": raw, "1": raw}, failAt: -1}
+				metadata := &PersistentMetadata{WriteIndex: 2, BytesSize: oldSize, ItemsSize: 2}
+				if dispatched {
+					metadata.ReadIndex = 1
+					metadata.CurrentlyDispatchedItems = []uint64{0}
+				}
+				db.data[metadataKey], err = proto.Marshal(metadata)
+				require.NoError(t, err)
+				encoding := &byteLogEncoding{}
+				// New capacity is below accepted historical obligations. Preserve/replay
+				// those obligations, but refuse all new admission until enough completes.
+				pq, _, err := byteTestStart(t, db, int64(len(raw)), false, encoding)
+				require.NoError(t, err)
+				require.Equal(t, int64(2*len(raw)), pq.Size())
+				require.Equal(t, pq.Size(), restoreTestMetadata(t, db).BytesSize)
+				require.Zero(t, encoding.refs)
+				require.Zero(t, encoding.marshals)
+				require.ErrorIs(t, pq.Offer(ctx, req), ErrQueueIsFull)
+				require.NoError(t, pq.Shutdown(context.Background()))
+				writesBefore := db.writes
+				// Reconciliation is idempotent with already exact persisted counters.
+				pq, _, err = byteTestStart(t, db, int64(len(raw)), false, encoding)
+				require.NoError(t, err)
+				require.Equal(t, writesBefore, db.writes)
+				require.Equal(t, int64(2*len(raw)), pq.Size())
+				require.NoError(t, pq.Shutdown(context.Background()))
+			})
+		}
+	}
+}
+
+func TestClicksecPersistentBytesReconciliationFailurePreservesObligations(t *testing.T) {
+	for _, fault := range []string{"commit", "missing-pending", "corrupt-pending", "read"} {
+		t.Run(fault, func(t *testing.T) {
+			ctx, req := byteTestContext(), byteTestRequest()
+			raw, err := pdatareq.MarshalLogs(ctx, req.logs)
+			require.NoError(t, err)
+			db := &restoreTestStore{data: map[string][]byte{"0": raw}, failAt: -1}
+			db.data[metadataKey], err = proto.Marshal(&PersistentMetadata{WriteIndex: 1, BytesSize: 1, ItemsSize: 1})
+			require.NoError(t, err)
+			switch fault {
+			case "commit":
+				db.failAt = 0
+			case "missing-pending":
+				delete(db.data, "0")
+			case "corrupt-pending":
+				db.data["0"] = []byte{0xff}
+			case "read":
+				db.readErr = errRestoreTransaction
+			}
+			before := maps.Clone(db.data)
+			encoding := &byteLogEncoding{}
+			pq, storageClient, err := byteTestStart(t, db, 100000, false, encoding)
+			require.Error(t, err)
+			require.Equal(t, before, db.data)
+			if fault == "read" {
+				require.Zero(t, pq.metadata.BytesSize)
+			} else {
+				require.Equal(t, int64(1), pq.metadata.BytesSize)
+			}
+			require.True(t, storageClient.closed)
+			require.Nil(t, pq.client)
+			require.Zero(t, encoding.refs)
+			require.Zero(t, encoding.marshals)
+			require.Zero(t, db.writes)
+		})
+	}
+}
+
+func TestClicksecPersistentBytesShutdownRestartRetainsContext(t *testing.T) {
+	ctx, req := byteTestContext(), byteTestRequest()
+	raw, err := pdatareq.MarshalLogs(ctx, req.logs)
+	require.NoError(t, err)
+	db := &restoreTestStore{data: map[string][]byte{}, failAt: -1}
+	encoding := &byteLogEncoding{}
+	pq, _, err := byteTestStart(t, db, int64(len(raw)), false, encoding)
+	require.NoError(t, err)
+	require.NoError(t, pq.Offer(ctx, req))
+	for cycle := 0; cycle < 4; cycle++ {
+		restoredCtx, _, done, ok := pq.Read(context.Background())
+		require.True(t, ok)
+		require.Equal(t, client.FromContext(ctx).Metadata.Get("x-long-metadata"), client.FromContext(restoredCtx).Metadata.Get("x-long-metadata"))
+		require.Equal(t, trace.SpanContextFromContext(ctx), trace.SpanContextFromContext(restoredCtx))
+		done.OnDone(experr.NewShutdownErr(nil))
+		require.NoError(t, pq.Shutdown(context.Background()))
+		pq, _, err = byteTestStart(t, db, int64(len(raw)), false, encoding)
+		require.NoError(t, err)
+		require.Equal(t, int64(len(raw)), pq.Size())
+		require.Equal(t, raw, db.data[getItemKey(pq.metadata.ReadIndex)])
+		require.Zero(t, encoding.refs)
+	}
+	_, _, done, ok := pq.Read(context.Background())
+	require.True(t, ok)
+	done.OnDone(nil)
+	require.Zero(t, encoding.refs)
+	require.Zero(t, pq.Size())
+	require.NoError(t, pq.Shutdown(context.Background()))
+}
+
+func TestClicksecPersistentBytesReconcileInBoundedChunks(t *testing.T) {
+	ctx, req := byteTestContext(), byteTestRequest()
+	raw, err := pdatareq.MarshalLogs(ctx, req.logs)
+	require.NoError(t, err)
+	db := &restoreTestStore{data: map[string][]byte{}, failAt: -1}
+	for i := 0; i < 600; i++ {
+		db.data[getItemKey(uint64(i))] = raw
+	}
+	db.data[metadataKey], err = proto.Marshal(&PersistentMetadata{WriteIndex: 600, BytesSize: 1, ItemsSize: 600})
+	require.NoError(t, err)
+	encoding := &byteLogEncoding{}
+	pq, _, err := byteTestStart(t, db, 10000000, false, encoding)
+	require.NoError(t, err)
+	require.Equal(t, int64(600*len(raw)), pq.Size())
+	require.Zero(t, encoding.refs)
+	require.NoError(t, pq.Shutdown(context.Background()))
+}

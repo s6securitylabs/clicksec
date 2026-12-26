@@ -1,0 +1,613 @@
+# Additive override on docker-compose.yml (A-01). Do not edit the base file.
+# Env is map-style, matching docker-compose.yml rather than the smoke
+# compose's list style, so keys merge over the base service maps.
+# Project name is dedicated so this profile cannot clobber hdx-oss (Pitfall 5).
+name: clicksec-reference
+
+services:
+  # Release-only artifact. It is inventoried and exported with the checked
+  # bundle but never joins the server deployment. The operator-facing agent
+  # Compose file consumes the bundle-derived offline lock.
+  linux-agent-journald:
+    profiles:
+      - release
+    image: ${CLICKSEC_JOURNALD_IMAGE:-clicksec-reference/linux-agent-journald:local}
+    build:
+      context: .
+      dockerfile: docker/otel-collector/Dockerfile
+      target: journald
+      args:
+        CLICKSEC_RELEASE_REVISION: ${CLICKSEC_RELEASE_REVISION:-uncommitted}
+        CLICKSEC_RELEASE_VERSION: ${CLICKSEC_RELEASE_VERSION:-development}
+        CLICKSEC_SOURCE_URL: ${CLICKSEC_SOURCE_URL:-}
+    pull_policy: never
+    command: ['--help']
+
+  app:
+    restart: unless-stopped
+    image: clicksec-reference/app:local
+    # PID 1 reaper/signal forwarder. Shutdown drains HTTP (up to 10s), then
+    # background jobs (up to 7s) before closing MongoDB; Docker's default 10s
+    # grace period would SIGKILL that midway.
+    init: true
+    stop_grace_period: 30s
+    environment:
+      # Reference profile proves deployment-configured ClickSec brand selection.
+      NEXT_PUBLIC_THEME: clicksec
+      # Fleet mutations require the same transaction substrate proven in CI.
+      # This single-node reference replica set is a development proof only;
+      # it is not a production resilience or hardening topology.
+      MONGO_URI: mongodb://db:27017/hyperdx?replicaSet=clicksec-reference-rs
+      FLEET_TRANSACTIONS_REQUIRED: 'true'
+      CLICKSEC_KEEP_OLD_PASSWORD_HASHES: ${CLICKSEC_KEEP_OLD_PASSWORD_HASHES:-}
+      CLICKSEC_TRUSTED_PROXIES: ${CLICKSEC_TRUSTED_PROXIES:-}
+      # The optional firehose stack is wired to the product reader/worker.
+      # Operators enable these only after supplying the bootstrapped warehouse
+      # identifier; disabled or incomplete settings remain honest unknown/error.
+      CLICKSEC_LAKE_READER_ENABLED: ${CLICKSEC_LAKE_READER_ENABLED:-false}
+      CLICKSEC_LAKE_CLICKHOUSE_URL: http://ch-server:8123
+      # Both need this password. ClickHouse lets nobody in while it is empty.
+      CLICKSEC_LAKE_CLICKHOUSE_USER: lake
+      CLICKSEC_LAKE_CLICKHOUSE_PASSWORD: ${CLICKSEC_LAKE_CLICKHOUSE_PASSWORD:-}
+      CLICKSEC_LAKE_STORAGE_ENDPOINT: http://rustfs:9000
+      CLICKSEC_LAKE_STORAGE_BUCKET: ${CLICKSEC_LAKE_STORAGE_BUCKET:-clicksec-reference-lake}
+      CLICKSEC_LAKE_STORAGE_ACCESS_KEY: ${RUSTFS_ACCESS_KEY:-}
+      CLICKSEC_LAKE_STORAGE_SECRET_KEY: ${RUSTFS_SECRET_KEY:-}
+      CLICKSEC_LAKE_CATALOG_URL: http://lakekeeper:8181/catalog
+      CLICKSEC_LAKE_WAREHOUSE_ID: ${CLICKSEC_LAKE_WAREHOUSE_ID:-}
+      CLICKSEC_REPLAY_WORKER_ENABLED: ${CLICKSEC_REPLAY_WORKER_ENABLED:-false}
+      CLICKSEC_REPLAY_KAFKA_BROKERS: kafka:9092
+      CLICKSEC_REPLAY_KAFKA_TLS: 'false'
+      CLICKSEC_REPLAY_CLICKHOUSE_URL: http://ch-server:8123
+      CLICKSEC_REPLAY_CLICKHOUSE_USER: lake
+      CLICKSEC_REPLAY_CLICKHOUSE_PASSWORD: ${CLICKSEC_LAKE_CLICKHOUSE_PASSWORD:-}
+      CLICKSEC_REPLAY_CLICKHOUSE_DATABASE: default
+      CLICKSEC_REPLAY_CLICKHOUSE_TABLE: otel_logs
+    depends_on:
+      reference-mongo-init:
+        condition: service_completed_successfully
+      ch-server:
+        condition: service_healthy
+    volumes:
+      - ref_pipeline_keys:/var/lib/clicksec/keystore
+    secrets:
+      - clicksec_preview_runner_auth
+    networks:
+      - internal
+      - preview_runner
+    build:
+      context: .
+      dockerfile: ./docker/hyperdx/Dockerfile
+      target: prod
+      additional_contexts:
+        hyperdx: ./docker/hyperdx
+        api: ./packages/api
+        app: ./packages/app
+      args:
+        # Build-pin the same public brand used at runtime so static chrome agrees.
+        NEXT_PUBLIC_THEME: clicksec
+        CODE_VERSION: ${CLICKSEC_RELEASE_VERSION:-development}
+        CLICKSEC_RELEASE_REVISION: ${CLICKSEC_RELEASE_REVISION:-uncommitted}
+        CLICKSEC_RELEASE_VERSION: ${CLICKSEC_RELEASE_VERSION:-development}
+        CLICKSEC_SOURCE_URL: ${CLICKSEC_SOURCE_URL:-}
+
+  # Opt-in, authenticated preview executor. It receives an allowlisted typed
+  # job only and has no tenant authority, host port, Docker socket or egress
+  # network. Its only writable path is a bounded 0700 tmpfs workspace.
+  clicksec-preview-runner:
+    restart: unless-stopped
+    profiles:
+      - preview
+    image: clicksec-reference/preview-runner:local
+    build:
+      context: .
+      dockerfile: packages/api/Dockerfile
+      target: prod
+      args:
+        CODE_VERSION: ${CLICKSEC_RELEASE_VERSION:-development}
+        CLICKSEC_RELEASE_REVISION: ${CLICKSEC_RELEASE_REVISION:-uncommitted}
+        CLICKSEC_RELEASE_VERSION: ${CLICKSEC_RELEASE_VERSION:-development}
+        CLICKSEC_SOURCE_URL: ${CLICKSEC_SOURCE_URL:-}
+    entrypoint:
+      - node
+      - /app/packages/api/build/previewRunner.js
+    user: '1000:1000'
+    init: true
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 64
+    mem_limit: 256m
+    cpus: 0.5
+    stop_grace_period: 2s
+    healthcheck:
+      disable: true
+    tmpfs:
+      - /run/clicksec-preview:rw,noexec,nosuid,nodev,size=16m,mode=0700,uid=1000,gid=1000
+    secrets:
+      - clicksec_preview_runner_auth
+    networks:
+      - preview_runner
+
+  otel-collector:
+    restart: unless-stopped
+    image: ${CLICKSEC_REFERENCE_GATEWAY_IMAGE:-clicksec-reference/otel-collector:local}
+    build:
+      context: .
+      dockerfile: docker/otel-collector/Dockerfile
+      target: prod
+      args:
+        CLICKSEC_RELEASE_REVISION: ${CLICKSEC_RELEASE_REVISION:-uncommitted}
+        CLICKSEC_RELEASE_VERSION: ${CLICKSEC_RELEASE_VERSION:-development}
+        CLICKSEC_SOURCE_URL: ${CLICKSEC_SOURCE_URL:-}
+    environment:
+      HYPERDX_LOG_LEVEL: ${CLICKSEC_COLLECTOR_LOG_LEVEL:-info}
+      HYPERDX_OTEL_EXPORTER_CLICKHOUSE_DATABASE: default
+      # The seeded migrations own the main schema, not the exporter's legacy
+      # schema creation. The base compose sets this to 'true' for upstream
+      # compatibility, which makes entrypoint.sh skip `migrate
+      # /etc/otel/schema/seed` entirely -- so ClickSec's own migrations,
+      # including 00009_clicksec_event_dedup.sql, never ran on the main
+      # database. Found on the first real deployment 2026-09-10: `default`
+      # had no `__clicksec_event_id` while `edge_direct` (which already set
+      # 'false') did.
+      #
+      # Safe on an existing deployment: every seed statement is guarded
+      # (`CREATE TABLE IF NOT EXISTS`), and 00009 is additive
+      # (`ADD COLUMN IF NOT EXISTS` x5), so existing tables and rows are
+      # untouched and legacy rows keep an empty identity.
+      HYPERDX_OTEL_EXPORTER_CREATE_LEGACY_SCHEMA: 'false'
+      # The endpoint accepts http(s) and ws(s). TLS inputs remain
+      # operator-controlled files mounted from outside the repository.
+      OPAMP_SERVER_URL: ${OPAMP_SERVER_URL:-http://app:4320}
+      # Populated at smoke suite stage 2 from the registered team's apiKey.
+      OPAMP_AGENT_AUTH: ${GATEWAY_OPAMP_AGENT_AUTH:-}
+      OPAMP_AGENT_INSTANCE_ID: ${GATEWAY_OPAMP_AGENT_INSTANCE_ID:-}
+      CLICKSEC_AGENT_ROLE: gateway
+      CLICKSEC_COMPOSE_SERVICE: otel-collector
+      # The same selected host bind is checked inside the container before
+      # migrations or Collector startup. Wildcard IPv4/IPv6 values fail closed.
+      CLICKSEC_INGEST_BIND_GUARD: 'true'
+      CLICKSEC_INGEST_HOST_IP: '${CLICKSEC_INGEST_HOST_IP:-127.0.0.1}'
+      OPAMP_TLS_INSECURE_SKIP_VERIFY: ${OPAMP_TLS_INSECURE_SKIP_VERIFY:-false}
+      OPAMP_TLS_CA_FILE: ${OPAMP_TLS_CA_FILE:-}
+      OPAMP_TLS_CLIENT_CERT_FILE: ${OPAMP_TLS_CLIENT_CERT_FILE:-}
+      OPAMP_TLS_CLIENT_KEY_FILE: ${OPAMP_TLS_CLIENT_KEY_FILE:-}
+      OPAMP_TLS_SERVER_NAME: ${OPAMP_TLS_SERVER_NAME:-}
+      # How long the gateway collects logs, traces and metrics from its disk queue
+      # before it writes them to ClickHouse. Must be more than 0.
+      CLICKSEC_STANDARD_BATCH_FLUSH_TIMEOUT: ${CLICKSEC_COLLECTOR_BATCH_TIMEOUT:-1s}
+      # The same time for pipelines with a `batch` step of their own. The standard
+      # ones have none.
+      HYPERDX_OTEL_BATCH_TIMEOUT: ${CLICKSEC_COLLECTOR_BATCH_TIMEOUT:-1s}
+      # Largest disk queue for each of logs, traces and metrics: 1 GiB.
+      CLICKSEC_STANDARD_QUEUE_CAPACITY_BYTES: ${CLICKSEC_STANDARD_QUEUE_CAPACITY_BYTES:-1073741824}
+      # Logs with a time outside these days are set aside: docs/clicksec/old-logs.md
+      CLICKSEC_LOGS_MAX_DAYS_BACK: ${CLICKSEC_LOGS_MAX_DAYS_BACK:-90}
+      CLICKSEC_LOGS_MAX_DAYS_AHEAD: ${CLICKSEC_LOGS_MAX_DAYS_AHEAD:-2}
+      # Supervisor-mode stdout is agent.log; surface it for Pitfall 4 debug.
+      OTEL_SUPERVISOR_LOGS: 'true'
+    volumes:
+      - ${OPAMP_TLS_CA_HOST_FILE:-/dev/null}:/run/clicksec/opamp/ca.pem:ro
+      - ${OPAMP_TLS_CLIENT_CERT_HOST_FILE:-/dev/null}:/run/clicksec/opamp/client.pem:ro
+      - ${OPAMP_TLS_CLIENT_KEY_HOST_FILE:-/dev/null}:/run/clicksec/opamp/client-key.pem:ro
+      - ref_otel_gateway_queues:/var/lib/clicksec/queues/gateway
+      # Identity must survive for exactly as long as durable lifecycle state.
+      - ref_otel_gateway_supervisor:/etc/otel/supervisor-data
+    # The entrypoint runs schema migrations before the supervisor starts.
+    # Waiting for ClickHouse health prevents a restart loop during a full-stack
+    # recreate. Waiting for application health keeps the supervisor from
+    # reaching the OpAMP endpoint before it is ready to accept connections.
+    depends_on:
+      ch-server:
+        condition: service_healthy
+      app:
+        condition: service_healthy
+    # Keep the Phase 5-generated receiver configuration byte-unchanged while
+    # publishing OTLP only on the operator-selected LAN or Tailscale interface.
+    # Loopback remains the default; health and diagnostics are never exposed.
+    ports: !override
+      - '127.0.0.1:13133:13133'
+      - '127.0.0.1:24225:24225'
+      - '${CLICKSEC_INGEST_HOST_IP:-127.0.0.1}:4317:4317'
+      - '${CLICKSEC_INGEST_HOST_IP:-127.0.0.1}:4318:4318'
+      - '127.0.0.1:8888:8888'
+
+  # Edge role: same monorepo collector image, supervisor mode, custom
+  # forward pipeline. OPAMP_SERVER_URL uses the prod-compose form
+  # (http://app:...), never host.docker.internal (Pitfall 2).
+  otel-collector-edge:
+    restart: unless-stopped
+    image: ${CLICKSEC_REFERENCE_EDGE_IMAGE:-clicksec-reference/otel-collector-edge:local}
+    build:
+      context: .
+      dockerfile: docker/otel-collector/Dockerfile
+      target: prod
+      args:
+        CLICKSEC_RELEASE_REVISION: ${CLICKSEC_RELEASE_REVISION:-uncommitted}
+        CLICKSEC_RELEASE_VERSION: ${CLICKSEC_RELEASE_VERSION:-development}
+        CLICKSEC_SOURCE_URL: ${CLICKSEC_SOURCE_URL:-}
+    environment:
+      CLICKHOUSE_ENDPOINT: 'tcp://ch-server:9000?dial_timeout=10s'
+      CLICKHOUSE_USER: default
+      CLICKHOUSE_PASSWORD: ${CLICKSEC_CLICKHOUSE_PASSWORD:-}
+      HYPERDX_OTEL_EXPORTER_CLICKHOUSE_DATABASE: edge_direct
+      HYPERDX_LOG_LEVEL: ${CLICKSEC_COLLECTOR_LOG_LEVEL:-info}
+      OPAMP_SERVER_URL: ${OPAMP_SERVER_URL:-http://app:4320}
+      # goose migrate seed so edge_direct.otel_logs exists for the isolation
+      # assertion (a row in default and zero rows here proves transit).
+      HYPERDX_OTEL_EXPORTER_CREATE_LEGACY_SCHEMA: 'false'
+      CUSTOM_OTELCOL_CONFIG_FILE: /etc/otelcol-contrib/edge.config.yaml
+      # Populated at smoke suite stage 2 from GET /team .apiKey.
+      EDGE_INGESTION_API_KEY: ${EDGE_INGESTION_API_KEY:-}
+      OPAMP_AGENT_AUTH: ${EDGE_OPAMP_AGENT_AUTH:-}
+      OPAMP_AGENT_INSTANCE_ID: ${EDGE_OPAMP_AGENT_INSTANCE_ID:-}
+      CLICKSEC_AGENT_ROLE: edge
+      CLICKSEC_COMPOSE_SERVICE: otel-collector-edge
+      OPAMP_TLS_INSECURE_SKIP_VERIFY: ${OPAMP_TLS_INSECURE_SKIP_VERIFY:-false}
+      OPAMP_TLS_CA_FILE: ${OPAMP_TLS_CA_FILE:-}
+      OPAMP_TLS_CLIENT_CERT_FILE: ${OPAMP_TLS_CLIENT_CERT_FILE:-}
+      OPAMP_TLS_CLIENT_KEY_FILE: ${OPAMP_TLS_CLIENT_KEY_FILE:-}
+      OPAMP_TLS_SERVER_NAME: ${OPAMP_TLS_SERVER_NAME:-}
+      # As on the gateway. Forwarding to the gateway does not batch.
+      CLICKSEC_STANDARD_BATCH_FLUSH_TIMEOUT: ${CLICKSEC_COLLECTOR_BATCH_TIMEOUT:-1s}
+      HYPERDX_OTEL_BATCH_TIMEOUT: ${CLICKSEC_COLLECTOR_BATCH_TIMEOUT:-1s}
+      # Largest disk queue for logs on their way to the gateway: 1 GiB.
+      CLICKSEC_EDGE_FORWARD_QUEUE_CAPACITY_BYTES: ${CLICKSEC_EDGE_FORWARD_QUEUE_CAPACITY_BYTES:-1073741824}
+      # The edge writes little to ClickHouse itself, so those queues stay small.
+      CLICKSEC_STANDARD_QUEUE_CAPACITY_BYTES: '67108864'
+      CLICKSEC_LOGS_MAX_DAYS_BACK: ${CLICKSEC_LOGS_MAX_DAYS_BACK:-90}
+      CLICKSEC_LOGS_MAX_DAYS_AHEAD: ${CLICKSEC_LOGS_MAX_DAYS_AHEAD:-2}
+      OTEL_SUPERVISOR_LOGS: 'true'
+    volumes:
+      - ./docker/otel-collector/edge.config.yaml:/etc/otelcol-contrib/edge.config.yaml:ro
+      - ${OPAMP_TLS_CA_HOST_FILE:-/dev/null}:/run/clicksec/opamp/ca.pem:ro
+      - ${OPAMP_TLS_CLIENT_CERT_HOST_FILE:-/dev/null}:/run/clicksec/opamp/client.pem:ro
+      - ${OPAMP_TLS_CLIENT_KEY_HOST_FILE:-/dev/null}:/run/clicksec/opamp/client-key.pem:ro
+      - ref_otel_edge_queues:/var/lib/clicksec/queues/edge
+      # Parity with the gateway (ref_otel_gateway_supervisor): without this the
+      # edge's supervisor-data is ephemeral, so a container recreate discards
+      # `last_recv_remote_config.dat`, which the gateway keeps.
+      #
+      # This is a real asymmetry, but it is NOT a proven cause of anything. It
+      # was noticed on 2026-09-10 while the edge was stuck restarting
+      # on its bootstrap config ("must have at least one receiver"); adding the
+      # volume and clearing the server-side remoteConfigStatus did NOT recover
+      # it, so why the server sends that agent no config is still unknown.
+      - ref_otel_edge_supervisor:/etc/otel/supervisor-data
+    ports:
+      - '127.0.0.1:4319:4319' # edge OTLP http receiver, localhost-only
+      - '127.0.0.1:5514:5514' # pipeline syslog tracer, localhost-only
+    networks:
+      - internal
+    depends_on:
+      ch-server:
+        condition: service_healthy
+      app:
+        condition: service_healthy
+
+  ch-server:
+    image: ${CLICKSEC_CLICKHOUSE_IMAGE:-clicksec-reference/clickhouse:local}
+    build:
+      context: .
+      dockerfile: docker/clickhouse/Dockerfile.clicksec
+      args:
+        CLICKSEC_RELEASE_REVISION: ${CLICKSEC_RELEASE_REVISION:-uncommitted}
+        CLICKSEC_RELEASE_VERSION: ${CLICKSEC_RELEASE_VERSION:-development}
+        CLICKSEC_SOURCE_URL: ${CLICKSEC_SOURCE_URL:-}
+    pull_policy: never
+    restart: unless-stopped
+    healthcheck:
+      test:
+        wget -O /dev/null --no-verbose --tries=1 http://127.0.0.1:8123/ping ||
+        exit 1
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      # 10s was too tight. On a cold VM doing its first boot, ClickHouse took
+      # ~40s to accept connections while the host was still busy building, so
+      # 10s + 5x5s expired a few seconds short and `compose up` aborted with
+      # "dependency failed to start: container clicksec-ch-server-1 is
+      # unhealthy" -- on a server that was in fact fine, and reported healthy
+      # moments later. Found on the DEPLOY-05 repeat install, 2026-09-10.
+      # start_period only suppresses failure COUNTING during startup; a server
+      # that never comes up is still reported unhealthy.
+      start_period: 90s
+    environment:
+      CLICKSEC_LAKE_CLICKHOUSE_PASSWORD: ${CLICKSEC_LAKE_CLICKHOUSE_PASSWORD:-}
+      CLICKSEC_LAKE_ALLOWED_FROM: ${CLICKSEC_LAKE_CLICKHOUSE_PASSWORD:+::/0}
+    ports:
+      # localhost-only native port for smoke assertions. Not 9000: that
+      # collides with the otel-collector suite (Pitfall 5). HTTP 8123 stays
+      # unpublished — the base file's unpublished-DB-ports warning stands.
+      - '127.0.0.1:29000:9000'
+    volumes:
+      # Named volumes replace the base .volumes/ binds by target path so
+      # this profile never shares state with a dev stack. Fresh MongoDB
+      # each run is required: POST /register/password returns 409 once
+      # any team exists (Pitfall 1).
+      - ./docker/clickhouse/local/lake-user.xml:/etc/clickhouse-server/users.d/lake-user.xml
+      - ref_ch_data:/var/lib/clickhouse
+      - ref_ch_logs:/var/log/clickhouse-server
+
+  db:
+    init: true
+    image: ${CLICKSEC_MONGO_IMAGE:-clicksec-reference/mongo:local}
+    build:
+      context: .
+      dockerfile: docker/mongo/Dockerfile.clicksec
+      args:
+        CLICKSEC_RELEASE_REVISION: ${CLICKSEC_RELEASE_REVISION:-uncommitted}
+        CLICKSEC_RELEASE_VERSION: ${CLICKSEC_RELEASE_VERSION:-development}
+        CLICKSEC_SOURCE_URL: ${CLICKSEC_SOURCE_URL:-}
+    pull_policy: never
+    restart: unless-stopped
+    command:
+      [
+        'mongod',
+        '--replSet',
+        'clicksec-reference-rs',
+        '--bind_ip_all',
+        '--port',
+        '27017',
+      ]
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'mongosh',
+          '--quiet',
+          '--eval',
+          'quit(db.hello().isWritablePrimary ? 0 : 1)',
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 10s
+    volumes:
+      - ref_db_data:/data/db
+      - ref_db_config:/data/configdb
+
+  reference-mongo-init:
+    image: ${CLICKSEC_MONGO_IMAGE:-clicksec-reference/mongo:local}
+    build:
+      context: .
+      dockerfile: docker/mongo/Dockerfile.clicksec
+      args:
+        CLICKSEC_RELEASE_REVISION: ${CLICKSEC_RELEASE_REVISION:-uncommitted}
+        CLICKSEC_RELEASE_VERSION: ${CLICKSEC_RELEASE_VERSION:-development}
+        CLICKSEC_SOURCE_URL: ${CLICKSEC_SOURCE_URL:-}
+    pull_policy: never
+    restart: 'no'
+    depends_on:
+      db:
+        condition: service_started
+    command: ['bash', '/opt/clicksec/init-reference-mongo-replica-set.sh']
+    volumes:
+      - ./scripts/init-reference-mongo-replica-set.sh:/opt/clicksec/init-reference-mongo-replica-set.sh:ro
+      - ref_mongo_init_data:/data/db
+      - ref_mongo_init_config:/data/configdb
+    networks:
+      - app_database
+
+  # RustFS: Apache-2.0 S3-compatible store, single-node only (D-04).
+  # Distributed mode remains outside the admitted reference profile. Nothing
+  # else writes here in Phase 2 — the smoke probe is the only S3 traffic
+  # (bounded CH→S3 export is Phase 8).
+  rustfs:
+    restart: unless-stopped
+    image: ${CLICKSEC_RUSTFS_IMAGE:-clicksec-reference/rustfs:local}
+    build:
+      context: .
+      dockerfile: docker/rustfs/Dockerfile.clicksec
+      args:
+        CLICKSEC_RELEASE_REVISION: ${CLICKSEC_RELEASE_REVISION:-uncommitted}
+        CLICKSEC_RELEASE_VERSION: ${CLICKSEC_RELEASE_VERSION:-development}
+        CLICKSEC_SOURCE_URL: ${CLICKSEC_SOURCE_URL:-}
+    pull_policy: never
+    environment:
+      # From the private settings file. Never write a value here: it would be
+      # the same for everyone (scripts/ci/__tests__/install-secrets.test.mjs).
+      RUSTFS_ACCESS_KEY: ${RUSTFS_ACCESS_KEY:-}
+      RUSTFS_SECRET_KEY: ${RUSTFS_SECRET_KEY:-}
+      RUSTFS_VOLUMES: /data
+    # The checks are here and not in the settings above, because a setting that
+    # Compose itself requires would also stop "ps", "down" and the backup.
+    entrypoint:
+      - sh
+      - -c
+      - |
+        if [ -z "$$RUSTFS_ACCESS_KEY" ] || [ -z "$$RUSTFS_SECRET_KEY" ]; then
+          echo 'STOPPED: the object storage has no keys of its own. For a new installation run "python3 scripts/deploy/make_settings.py". For an existing one run "python3 scripts/deploy/make_settings.py --existing YOUR_SETTINGS_FILE": it keeps the keys you use now. See "Passwords and keys" in docs/operations.md.' >&2
+          exit 1
+        fi
+        case "$$RUSTFS_ACCESS_KEY $$RUSTFS_SECRET_KEY" in *clicksec-dev-*|*rustfsadmin*)
+          if [ -d /data/.rustfs.sys ]; then
+            echo 'WARNING: the object storage uses keys that everyone can read in the source code. To change them, see "Passwords and keys" in docs/operations.md.' >&2
+          else
+            echo 'STOPPED: these object storage keys are written in the source code. Run "python3 scripts/deploy/make_settings.py" to get your own. See docs/getting-started.md.' >&2
+            exit 1
+          fi
+        esac
+        exec /entrypoint.sh rustfs
+    volumes:
+      - ref_rustfs_data:/data
+    ports:
+      # localhost-only S3 API. 29000 is ClickHouse native; 9000 would
+      # collide with the otel-collector smoke suite.
+      - '127.0.0.1:29010:9000'
+    healthcheck:
+      test: ['CMD', 'curl', '-fsS', 'http://127.0.0.1:9000/health']
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+    networks:
+      - internal
+
+  # Firehose profile toggle (D-05). These services exist so
+  # `docker compose --profile firehose` can be turned on and verified
+  # healthy. No topics are created, no sink runs, no data is delivered
+  # to Kafka/Iceberg until Phase 8 (LAKE-01). The small/default profile
+  # remains the Phase 2 deliverable. Flink is the escalation path, not
+  # present here. The toggle's trigger is archive-delivery independence,
+  # not volume (D-05). No host ports: nothing in Phase 2 talks to them
+  # except the health probe.
+
+  kafka:
+    profiles:
+      - firehose
+    image: apache/kafka:4.3.1@sha256:77e3df9054047a88b520d0cc46e16696d3b22022e1d580aeccd2632df6532837
+    # Official image starts single-node KRaft with no extra env (02-01).
+    volumes:
+      - ref_kafka_data:/var/lib/kafka/data
+    healthcheck:
+      test:
+        [
+          'CMD',
+          '/opt/kafka/bin/kafka-broker-api-versions.sh',
+          '--bootstrap-server',
+          'localhost:9092',
+        ]
+      interval: 5s
+      timeout: 10s
+      retries: 12
+      start_period: 40s
+    networks:
+      - internal
+
+  postgres:
+    profiles:
+      - firehose
+    image: postgres:17.11-alpine@sha256:5d61573b31c206ae538c85893edeb6e320e1a9ffd838c0f9dca927fb6f765fa4
+    environment:
+      POSTGRES_PASSWORD: ${LAKEKEEPER_PG_PASSWORD:-}
+      # Only says whether there is a key. Lakekeeper has no shell to check it in,
+      # and starts after this service.
+      CLICKSEC_HAS_ENCRYPTION_KEY: ${LAKEKEEPER_PG_ENCRYPTION_KEY:+yes}
+    entrypoint:
+      - sh
+      - -c
+      - |
+        if [ -z "$$POSTGRES_PASSWORD" ] || [ -z "$$CLICKSEC_HAS_ENCRYPTION_KEY" ]; then
+          echo 'STOPPED: the lake catalog has no password or no encryption key of its own. For a new installation run "python3 scripts/deploy/make_settings.py". For an existing one run "python3 scripts/deploy/make_settings.py --existing YOUR_SETTINGS_FILE". Do not make up a new encryption key: stored data could not be read any more.' >&2
+          exit 1
+        fi
+        case "$$POSTGRES_PASSWORD" in clicksec-dev-*)
+          if [ -s "$$PGDATA/PG_VERSION" ]; then
+            echo 'WARNING: the lake catalog uses a password that everyone can read in the source code. See "Passwords and keys" in docs/operations.md.' >&2
+          else
+            echo 'STOPPED: this lake catalog password is written in the source code. Run "python3 scripts/deploy/make_settings.py" to get your own.' >&2
+            exit 1
+          fi
+        esac
+        exec docker-entrypoint.sh postgres
+    volumes:
+      - ref_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres -p 5432 -d postgres']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+    networks:
+      - internal
+
+  lakekeeper-migrate:
+    profiles:
+      - firehose
+    image: quay.io/lakekeeper/catalog:v0.13.1@sha256:4749ee267a4524502f9786e3f7eb8d34c8fe2a7b316d232bab80ca47563d7c68
+    command: ['migrate']
+    restart: 'no'
+    environment:
+      LAKEKEEPER__PG_ENCRYPTION_KEY: ${LAKEKEEPER_PG_ENCRYPTION_KEY:-}
+      LAKEKEEPER__PG_DATABASE_URL_READ: postgresql://postgres:${LAKEKEEPER_PG_PASSWORD:-}@postgres:5432/postgres
+      LAKEKEEPER__PG_DATABASE_URL_WRITE: postgresql://postgres:${LAKEKEEPER_PG_PASSWORD:-}@postgres:5432/postgres
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - internal
+
+  lakekeeper:
+    profiles:
+      - firehose
+    image: quay.io/lakekeeper/catalog:v0.13.1@sha256:4749ee267a4524502f9786e3f7eb8d34c8fe2a7b316d232bab80ca47563d7c68
+    command: ['serve']
+    environment:
+      LAKEKEEPER__PG_ENCRYPTION_KEY: ${LAKEKEEPER_PG_ENCRYPTION_KEY:-}
+      LAKEKEEPER__PG_DATABASE_URL_READ: postgresql://postgres:${LAKEKEEPER_PG_PASSWORD:-}@postgres:5432/postgres
+      LAKEKEEPER__PG_DATABASE_URL_WRITE: postgresql://postgres:${LAKEKEEPER_PG_PASSWORD:-}@postgres:5432/postgres
+    healthcheck:
+      # Distroless image: no shell. Binary healthcheck (02-01).
+      test: ['CMD', '/home/nonroot/lakekeeper', 'healthcheck']
+      interval: 5s
+      timeout: 10s
+      retries: 6
+      start_period: 10s
+    depends_on:
+      postgres:
+        condition: service_healthy
+      lakekeeper-migrate:
+        condition: service_completed_successfully
+    networks:
+      - internal
+
+  # Sole continuous-ingest lake writer. The image is built only from the
+  # admitted Iceberg 1.11.0 distribution; the reference proof supplies it.
+  # No maintenance credential or ClickHouse write authority is mounted here.
+  iceberg-connect:
+    profiles:
+      - firehose
+    image: clicksec/iceberg-connect:1.11.0-git-6976e020
+    pull_policy: never
+    command:
+      [
+        '/opt/kafka/bin/connect-distributed.sh',
+        '/config/connect-distributed.properties',
+      ]
+    volumes:
+      - ./docker/iceberg-connect/connect-distributed.properties:/config/connect-distributed.properties:ro
+    labels:
+      io.clicksec.continuous-writer: org.apache.iceberg.connect.IcebergSinkConnector
+    depends_on:
+      kafka:
+        condition: service_healthy
+      lakekeeper:
+        condition: service_healthy
+      rustfs:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD', 'curl', '-fsS', 'http://127.0.0.1:8083/connectors']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 40s
+    networks:
+      - internal
+
+volumes:
+  ref_otel_gateway_queues:
+  ref_otel_gateway_supervisor:
+  ref_otel_edge_queues:
+  ref_otel_edge_supervisor:
+  ref_pipeline_keys:
+  ref_db_data:
+  ref_db_config:
+  ref_mongo_init_data:
+  ref_mongo_init_config:
+  ref_ch_data:
+  ref_ch_logs:
+  ref_rustfs_data:
+  ref_kafka_data:
+  ref_pg_data:
+
+secrets:
+  clicksec_preview_runner_auth:
+    file: ${CLICKSEC_PREVIEW_RUNNER_AUTH_FILE:-/dev/null}
+
+networks:
+  preview_runner:
+    internal: true

@@ -1,0 +1,106 @@
+{
+  "resourceLogs": [
+    {
+      "resource": {
+        "attributes": [
+          {
+            "key": "suite-id",
+            "value": {
+              "stringValue": "auto-parse"
+            }
+          },
+          {
+            "key": "test-id",
+            "value": {
+              "stringValue": "json-keeps-sender-fields"
+            }
+          },
+          {
+            "key": "host.name",
+            "value": {
+              "stringValue": "real-host"
+            }
+          }
+        ]
+      },
+      "scopeLogs": [
+        {
+          "scope": {},
+          "logRecords": [
+            {
+              "timeUnixNano": "1901999580000000000",
+              "severityNumber": 9,
+              "severityText": "info",
+              "attributes": [
+                {
+                  "key": "host.name",
+                  "value": {
+                    "stringValue": "real-host"
+                  }
+                },
+                {
+                  "key": "user",
+                  "value": {
+                    "stringValue": "alice"
+                  }
+                }
+              ],
+              "body": {
+                "stringValue": "{\"host.name\":\"other-host\",\"user\":\"mallory\",\"action\":\"login\"}"
+              }
+            },
+            {
+              "timeUnixNano": "1901999580000000001",
+              "severityNumber": 9,
+              "severityText": "info",
+              "attributes": [
+                {
+                  "key": "host.name",
+                  "value": {
+                    "stringValue": "real-host"
+                  }
+                }
+              ],
+              "body": {
+                "stringValue": "{\"host\":{\"name\":\"other-host\",\"ip\":\"192.0.2.9\"}}"
+              }
+            },
+            {
+              "timeUnixNano": "1901999580000000002",
+              "severityNumber": 9,
+              "severityText": "info",
+              "attributes": [
+                {
+                  "key": "host",
+                  "value": {
+                    "kvlistValue": {
+                      "values": [
+                        {
+                          "key": "name",
+                          "value": {
+                            "stringValue": "real-host"
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              ],
+              "body": {
+                "stringValue": "{\"host.name\":\"other-host\",\"action\":\"login\"}"
+              }
+            },
+            {
+              "timeUnixNano": "1901999580000000003",
+              "severityNumber": 9,
+              "severityText": "info",
+              "body": {
+                "stringValue": "{\"host.name\":\"only-in-text\"}"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

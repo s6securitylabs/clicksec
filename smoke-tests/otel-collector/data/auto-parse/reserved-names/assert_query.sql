@@ -1,0 +1,1 @@
+SELECT ResourceAttributes['host.name'], LogAttributes, replaceAll(Body, '"', '''') FROM otel_logs WHERE ResourceAttributes['suite-id'] = 'auto-parse' AND ResourceAttributes['test-id'] = 'reserved-names' ORDER BY (toStartOfFiveMinutes(Timestamp), Timestamp) FORMAT CSV

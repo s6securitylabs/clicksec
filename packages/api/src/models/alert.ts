@@ -1,0 +1,282 @@
+import {
+  ALERT_INTERVAL_TO_MINUTES,
+  AlertErrorType,
+  AlertThresholdType,
+} from '@hyperdx/common-utils/dist/types';
+export { AlertThresholdType } from '@hyperdx/common-utils/dist/types';
+import type { DetectionCorrelation } from '@hyperdx/common-utils/dist/detectionCorrelation';
+import mongoose, { Schema } from 'mongoose';
+
+import type { DetectionQuery } from '@/models/detectionQuerySchema';
+
+import type { ObjectId } from '.';
+
+export enum AlertState {
+  ALERT = 'ALERT',
+  DISABLED = 'DISABLED',
+  /**
+   * Only used on AlertHistory records (never on the alert itself): marks an
+   * evaluation window whose evaluation or notification failed. ERROR history
+   * rows are excluded from alert scheduling/backfill computations so the
+   * failed window is still retried.
+   */
+  ERROR = 'ERROR',
+  INSUFFICIENT_DATA = 'INSUFFICIENT_DATA',
+  OK = 'OK',
+  PENDING = 'PENDING',
+}
+
+export interface IAlertError {
+  timestamp: Date;
+  type: AlertErrorType;
+  message: string;
+}
+
+// follow 'ms' pkg formats
+export type AlertInterval =
+  | '1m'
+  | '5m'
+  | '15m'
+  | '30m'
+  | '1h'
+  | '6h'
+  | '12h'
+  | '1d';
+
+export type AlertChannel =
+  | {
+      type: 'webhook';
+      webhookId: string;
+    }
+  | {
+      type: null;
+    };
+
+export enum AlertSource {
+  SAVED_SEARCH = 'saved_search',
+  TILE = 'tile',
+}
+
+export interface IAlert {
+  enabled?: boolean;
+  correlation?: DetectionCorrelation | null;
+  query?: DetectionQuery | null;
+  id: string;
+  channel: AlertChannel;
+  interval: AlertInterval;
+  scheduleOffsetMinutes?: number;
+  scheduleStartAt?: Date | null;
+  source?: AlertSource;
+  state: AlertState;
+  team: ObjectId;
+  threshold: number;
+  /** The upper bound for BETWEEN and NOT BETWEEN threshold types */
+  thresholdMax?: number;
+  thresholdType: AlertThresholdType;
+  createdBy?: ObjectId;
+
+  // Message template
+  name?: string | null;
+  message?: string | null;
+
+  // Freeform note (supports markdown)
+  note?: string | null;
+
+  // SavedSearch alerts
+  groupBy?: string | null;
+  savedSearch?: ObjectId | null;
+
+  // Tile alerts
+  dashboard?: ObjectId | null;
+  tileId?: string | null;
+
+  // Silenced
+  silenced?: {
+    by?: ObjectId;
+    at: Date;
+    until: Date;
+  };
+
+  // Multi-window alerting: fire only after N violations in M consecutive windows
+  numConsecutiveWindows?: number | null;
+
+  /**
+   * Optimistic-concurrency version for detection version history. Optional
+   * because alerts predate version history: an absent value means version 1.
+   * See models/detectionVersionHistory.ts.
+   */
+  version?: number;
+  /** Set when the detection is deleted, so history retains a tombstone. */
+  tombstonedAt?: Date | null;
+
+  // Errors recorded during the most recent execution
+  executionErrors?: IAlertError[];
+  /**
+   * The end of the newest window that was checked. Findings are only looked
+   * up for some days back, so they cannot show a longer stop. Missing until
+   * the first check by a release that knows it. An older release does not move
+   * it, so the newest finding counts if it is later.
+   */
+  checkedTo?: Date;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export type AlertDocument = mongoose.HydratedDocument<IAlert>;
+
+const AlertSchema = new Schema<IAlert>(
+  {
+    enabled: { type: Boolean, default: true },
+    correlation: { type: Schema.Types.Mixed, default: null },
+    query: { type: Schema.Types.Mixed, default: null },
+    threshold: {
+      type: Number,
+      required: true,
+    },
+    thresholdMax: {
+      type: Number,
+      required: false,
+    },
+    thresholdType: {
+      type: String,
+      enum: AlertThresholdType,
+      required: false,
+    },
+    interval: {
+      type: String,
+      required: true,
+    },
+    scheduleOffsetMinutes: {
+      type: Number,
+      min: 0,
+      // Maximum offset for daily windows (24h - 1 minute).
+      max: 1439,
+      validate: {
+        validator: function (this: IAlert, value: number | undefined) {
+          if (value == null) {
+            return true;
+          }
+
+          const intervalMinutes = ALERT_INTERVAL_TO_MINUTES[this.interval];
+          return intervalMinutes == null || value < intervalMinutes;
+        },
+        message:
+          'scheduleOffsetMinutes must be less than the alert interval in minutes',
+      },
+      required: false,
+    },
+    scheduleStartAt: {
+      type: Date,
+      required: false,
+    },
+    version: { type: Number, min: 1, required: false },
+    tombstonedAt: { type: Date, required: false, default: undefined },
+    channel: Schema.Types.Mixed, // slack, email, etc
+    state: {
+      type: String,
+      enum: AlertState,
+      default: AlertState.OK,
+    },
+    source: {
+      type: String,
+      required: false,
+      default: AlertSource.SAVED_SEARCH,
+    },
+    team: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Team',
+    },
+    createdBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      required: false,
+    },
+
+    // Message template
+    name: {
+      type: String,
+      required: false,
+    },
+    message: {
+      type: String,
+      required: false,
+    },
+    note: {
+      type: String,
+      required: false,
+    },
+
+    // Log alerts
+    savedSearch: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'SavedSearch',
+      required: false,
+    },
+    groupBy: {
+      type: String,
+      required: false,
+    },
+
+    // Chart alerts
+    dashboard: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Dashboard',
+      required: false,
+    },
+    tileId: {
+      type: String,
+      required: false,
+    },
+    numConsecutiveWindows: {
+      type: Number,
+      required: false,
+      min: 1,
+    },
+    silenced: {
+      required: false,
+      type: {
+        by: {
+          type: mongoose.Schema.Types.ObjectId,
+          ref: 'User',
+          required: false,
+        },
+        at: {
+          type: Date,
+          required: true,
+        },
+        until: {
+          type: Date,
+          required: true,
+        },
+        required: false,
+      },
+    },
+    checkedTo: { type: Date, required: false },
+    executionErrors: {
+      type: [
+        {
+          _id: false,
+          timestamp: { type: Date, required: true },
+          type: {
+            type: String,
+            enum: AlertErrorType,
+            required: true,
+          },
+          message: { type: String, required: true },
+        },
+      ],
+      required: false,
+      default: undefined,
+    },
+  },
+  {
+    timestamps: true,
+    toJSON: { virtuals: true },
+  },
+);
+
+// Team-scoped list/count queries (e.g. external API pagination) filter on team
+// and sort by _id. Compound so the sort is index-covered (no in-memory sort).
+AlertSchema.index({ team: 1, _id: 1 });
+
+export default mongoose.model<IAlert>('Alert', AlertSchema);

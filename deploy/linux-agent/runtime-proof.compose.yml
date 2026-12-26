@@ -1,0 +1,33 @@
+services:
+  clicksec-linux-agent:
+    image: ${CLICKSEC_PROOF_AGENT_IMAGE:?set the disposable proof image name}
+    pull_policy: never
+    build:
+      context: ../..
+      dockerfile: docker/otel-collector/Dockerfile
+      target: journald
+      args:
+        CLICKSEC_RELEASE_REVISION: runtime-proof-final
+        CLICKSEC_RELEASE_VERSION: runtime-proof-final
+    command:
+      - --config=/etc/otelcol-contrib/journald-config.yaml
+      - --config=/etc/otelcol-contrib/runtime-proof-agent.yaml
+    networks:
+      - proof
+    volumes:
+      - ./runtime-proof-agent.yaml:/etc/otelcol-contrib/runtime-proof-agent.yaml:ro
+      - type: volume
+        source: proof-journal
+        target: /hostfs/journal
+        read_only: true
+
+networks:
+  proof:
+    external: true
+    name: ${CLICKSEC_PROOF_NETWORK:?set the disposable proof network name}
+
+volumes:
+  proof-journal:
+    external: true
+    name:
+      ${CLICKSEC_PROOF_JOURNAL_VOLUME:?set the disposable journal volume name}

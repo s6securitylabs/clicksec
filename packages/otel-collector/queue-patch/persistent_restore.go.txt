@@ -1,0 +1,163 @@
+// Copyright The OpenTelemetry Authors
+// SPDX-License-Identifier: Apache-2.0
+// Modified by S6 Studios for ClickSec.
+
+package queue
+
+import (
+	"context"
+	"encoding/binary"
+	"errors"
+	"fmt"
+	"math"
+
+	"google.golang.org/protobuf/proto"
+
+	"go.opentelemetry.io/collector/exporter/exporterhelper/internal/request"
+	"go.opentelemetry.io/collector/extension/xextension/storage"
+)
+
+// Upstream dropped its reader for the older three-key queue format in v0.167.0.
+// A queue left by an old image would then look empty and its records would be
+// lost, so ClickSec keeps the reader here.
+const (
+	legacyReadIndexKey                = "ri"
+	legacyWriteIndexKey               = "wi"
+	legacyCurrentlyDispatchedItemsKey = "di"
+)
+
+var errInvalidValue = errors.New("invalid value")
+
+// legacyDispatchedItems reads a little-endian uint32 count and that many uint64
+// indices. The length must match exactly; anything else is damage, not data.
+func legacyDispatchedItems(buf []byte) ([]uint64, error) {
+	if len(buf) == 0 {
+		return nil, nil
+	}
+	if len(buf) < 4 || (len(buf)-4)%8 != 0 || uint64(len(buf)-4)/8 != uint64(binary.LittleEndian.Uint32(buf)) {
+		return nil, errInvalidValue
+	}
+	var items []uint64
+	for rest := buf[4:]; len(rest) != 0; rest = rest[8:] {
+		items = append(items, binary.LittleEndian.Uint64(rest))
+	}
+	return items, nil
+}
+
+func (pq *persistentQueue[T]) initClient(ctx context.Context, client storage.Client) error {
+	pq.client = client
+	pq.refClient = 1
+	if err := pq.loadQueueMetadata(ctx); err != nil {
+		if !errors.Is(err, errValueNotSet) {
+			return fmt.Errorf("load persistent queue metadata: %w", err)
+		}
+		return pq.loadLegacyMetadata(ctx)
+	}
+	return pq.enqueueNotDispatchedReqs(ctx, pq.metadata.CurrentlyDispatchedItems)
+}
+
+// Legacy migration and restoration share one write transaction. A failed
+// migration must leave the legacy indices, dispatch marker and requests intact.
+func (pq *persistentQueue[T]) loadLegacyMetadata(ctx context.Context) error {
+	ri := storage.GetOperation(legacyReadIndexKey)
+	wi := storage.GetOperation(legacyWriteIndexKey)
+	di := storage.GetOperation(legacyCurrentlyDispatchedItemsKey)
+	if err := pq.client.Batch(ctx, ri, wi, di); err != nil {
+		return fmt.Errorf("load legacy persistent queue metadata: %w", err)
+	}
+	if ri.Value == nil && wi.Value == nil && len(di.Value) == 0 {
+		pq.metadata = PersistentMetadata{}
+	} else {
+		if len(ri.Value) != 8 || len(wi.Value) != 8 {
+			return fmt.Errorf("load legacy persistent queue indices: %w", errInvalidValue)
+		}
+		dispatched, err := legacyDispatchedItems(di.Value)
+		if err != nil {
+			return fmt.Errorf("load legacy dispatched items: %w", err)
+		}
+		pq.metadata.ReadIndex = binary.LittleEndian.Uint64(ri.Value)
+		pq.metadata.WriteIndex = binary.LittleEndian.Uint64(wi.Value)
+		pq.metadata.CurrentlyDispatchedItems = dispatched
+	}
+	return pq.restoreDispatchedItems(ctx, pq.metadata.CurrentlyDispatchedItems,
+		storage.DeleteOperation(legacyReadIndexKey),
+		storage.DeleteOperation(legacyWriteIndexKey),
+		storage.DeleteOperation(legacyCurrentlyDispatchedItemsKey))
+}
+
+func (pq *persistentQueue[T]) enqueueNotDispatchedReqs(ctx context.Context, dispatchedItems []uint64) error {
+	return pq.restoreDispatchedItems(ctx, dispatchedItems)
+}
+
+// restoreDispatchedItems moves durable, unacknowledged requests to the tail.
+// It relies on an atomic Batch implementation: the packaged file_storage client
+// executes the complete write batch in one bbolt.Update transaction. The generic
+// storage.Client contract alone does not promise this property.
+func (pq *persistentQueue[T]) restoreDispatchedItems(ctx context.Context, dispatchedItems []uint64, cleanup ...*storage.Operation) error {
+	if pq.metadata.ReadIndex > pq.metadata.WriteIndex || uint64(len(dispatchedItems)) > math.MaxUint64-pq.metadata.WriteIndex {
+		return fmt.Errorf("restore persistent queue indices: %w", errInvalidValue)
+	}
+	seen := make(map[uint64]struct{}, len(dispatchedItems))
+	reads := make([]*storage.Operation, len(dispatchedItems))
+	for i, index := range dispatchedItems {
+		if _, duplicate := seen[index]; duplicate || index >= pq.metadata.ReadIndex {
+			return fmt.Errorf("restore persistent queue dispatch index %d: %w", index, errInvalidValue)
+		}
+		seen[index] = struct{}{}
+		reads[i] = storage.GetOperation(getItemKey(index))
+	}
+	if len(reads) == 0 && len(cleanup) == 0 && pq.sizerType != request.SizerTypeBytes {
+		return nil
+	}
+	// Read only. Never delete an old request until all requests have been validated
+	// and their new keys and metadata can commit together.
+	if len(reads) != 0 {
+		if err := pq.client.Batch(ctx, reads...); err != nil {
+			return fmt.Errorf("read dispatched persistent queue requests: %w", err)
+		}
+	}
+	next := proto.Clone(&pq.metadata).(*PersistentMetadata)
+	writes := make([]*storage.Operation, 0, 2*len(reads)+1+len(cleanup))
+	for _, op := range reads {
+		if op.Value == nil {
+			return fmt.Errorf("restore persistent queue request %s: %w", op.Key, errValueNotSet)
+		}
+		// Validate without re-marshaling: retain original serialized body, timestamps
+		// and propagated context. The queue never counts request references; only the
+		// in-memory queue does, so a request decoded here is simply discarded.
+		_, _, err := pq.encoding.Unmarshal(op.Value)
+		if err != nil {
+			return fmt.Errorf("decode dispatched persistent queue request %s: %w", op.Key, err)
+		}
+		writes = append(writes, storage.SetOperation(getItemKey(next.WriteIndex), op.Value), storage.DeleteOperation(op.Key))
+		next.WriteIndex++
+	}
+	next.CurrentlyDispatchedItems = nil
+	// Byte queues reconcile old telemetry-only counters against full serialized
+	// pending and dispatched values before any producer or consumer starts.
+	if pq.sizerType == request.SizerTypeBytes {
+		serializedBytes, err := pq.restoredSerializedBytes(ctx, reads)
+		if err != nil {
+			return err
+		}
+		next.BytesSize = serializedBytes
+		if len(reads) == 0 && len(cleanup) == 0 && next.BytesSize == pq.metadata.BytesSize {
+			return nil
+		}
+	}
+	// Moving requests does not change item/request capacity usage, nor do
+	// startup requests gain inflight refs.
+	metadataBytes, err := proto.Marshal(next)
+	if err != nil {
+		return fmt.Errorf("marshal restored persistent queue metadata: %w", err)
+	}
+	writes = append(writes, storage.SetOperation(metadataKey, metadataBytes))
+	writes = append(writes, cleanup...)
+	if err := pq.client.Batch(ctx, writes...); err != nil {
+		return fmt.Errorf("commit restored persistent queue requests: %w", err)
+	}
+	// Publish only after commit. No durable marker is cleared before this point.
+	proto.Reset(&pq.metadata)
+	proto.Merge(&pq.metadata, next)
+	return nil
+}

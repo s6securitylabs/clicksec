@@ -1,0 +1,61 @@
+FROM golang:1.26.9-alpine@sha256:3082400e369fa24d5fc60bca20edab3f6d604e0c5a690ec66b295eff4dd87ade AS gosu-builder
+
+# Mongo's entrypoint needs gosu when the container starts as root. Rebuild the
+# same admitted gosu release with a patched Go toolchain instead of shipping
+# the upstream binary compiled with vulnerable Go 1.24.6.
+WORKDIR /src/gosu
+ADD --checksum=sha256:33d7537d588ea49458b9509bcf4554bdf5ceacc66da71e5caa1058ea3b689c3b \
+  https://github.com/tianon/gosu/archive/6456aaa0f3c854d199d0f037f068eb97515b7513.tar.gz \
+  /tmp/gosu.tar.gz
+ADD --checksum=sha256:7f005cf0b8ee639b4557e0e321dc067c1f2aa0a442d096e03f2ab53353738794 \
+  https://registry.npmjs.org/js-yaml/-/js-yaml-3.15.2.tgz \
+  /tmp/js-yaml.tar.gz
+RUN tar -xzf /tmp/gosu.tar.gz --strip-components=1 && \
+  CGO_ENABLED=0 go build -trimpath -o /out/gosu . && \
+  mkdir -p /out/js-yaml && \
+  tar -xzf /tmp/js-yaml.tar.gz --strip-components=1 -C /out/js-yaml
+COPY licenses/collect-go.go /collect-go.go
+RUN go run /collect-go.go /out/gosu-GO-MODULES.txt /out/gosu
+
+FROM mongo:8.0-noble@sha256:6fe1fa3359df93c70add59458a3b799dfb9bed3354909ce77d8026227986248e
+
+ARG CLICKSEC_RELEASE_REVISION
+ARG CLICKSEC_RELEASE_VERSION
+# Where people find the source of this image. Empty unless the build names it.
+ARG CLICKSEC_SOURCE_URL=
+
+# Reference probes historically invoke `mongo`. MongoDB 8 ships mongosh; keep
+# the existing command contract while the callers migrate independently.
+COPY --from=gosu-builder /out/gosu /usr/local/bin/gosu
+COPY --from=gosu-builder /out/js-yaml /opt/js-yaml
+
+# Upgrade OpenSSL to the newest published Noble build and refuse anything
+# older than the fixed revision. This is a security floor, not an exact pin:
+# Ubuntu's archive publishes only the newest build, so an exact version stops
+# installing as soon as the next security update ships.
+RUN apt-get update && \
+  apt-get install --no-install-recommends --yes --only-upgrade \
+    openssl libssl3t64 && \
+  for package in openssl libssl3t64; do \
+    dpkg --compare-versions "$(dpkg-query -W -f='${Version}' "$package")" \
+      ge 3.0.13-0ubuntu3.16 || \
+      { echo "$package is older than the 3.0.13-0ubuntu3.16 floor" >&2; exit 1; }; \
+  done && \
+  rm -rf /var/lib/apt/lists/*
+
+# The server image does not use MongoDB's separate Go administrative tool set.
+# Removing its meta packages keeps dpkg consistent and eliminates eight unused,
+# network-capable binaries; cold recovery and major upgrades use volume archives.
+RUN dpkg --purge mongodb-org mongodb-org-tools mongodb-database-tools && \
+  ln -s /usr/bin/mongosh /usr/local/bin/mongo
+
+COPY LICENSE NOTICE /licenses/clicksec/
+COPY licenses/ /licenses/clicksec/licenses/
+COPY --from=gosu-builder /out/gosu-GO-MODULES.txt /licenses/clicksec/GO-MODULES.txt
+RUN sh /licenses/clicksec/licenses/describe-image.sh "$CLICKSEC_SOURCE_URL" "$CLICKSEC_RELEASE_REVISION" "$CLICKSEC_RELEASE_VERSION"
+
+# MongoDB itself, as MongoDB, Inc. gives it out. See NOTICE.
+LABEL org.opencontainers.image.source="${CLICKSEC_SOURCE_URL}" \
+  org.opencontainers.image.revision="${CLICKSEC_RELEASE_REVISION}" \
+  org.opencontainers.image.version="${CLICKSEC_RELEASE_VERSION}" \
+  org.opencontainers.image.licenses="SSPL-1.0"

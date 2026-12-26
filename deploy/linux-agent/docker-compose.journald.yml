@@ -1,0 +1,55 @@
+name: clicksec-linux-agent
+
+services:
+  clicksec-linux-agent:
+    image: '${CLICKSEC_JOURNALD_IMAGE:?load checked ClickSec release bundle}'
+    pull_policy: never
+    platform: linux/amd64
+    restart: unless-stopped
+    command: ['--config=/etc/otelcol-contrib/journald-config.yaml']
+    user: '0:0'
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [DAC_READ_SEARCH]
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      CLICKSEC_ENVIRONMENT: ${CLICKSEC_ENVIRONMENT:?set CLICKSEC_ENVIRONMENT}
+      CLICKSEC_HOST_NAME: ${CLICKSEC_HOST_NAME:?set CLICKSEC_HOST_NAME}
+      CLICKSEC_INGESTION_TOKEN:
+        ${CLICKSEC_INGESTION_TOKEN:?set the ClickSec team ingestion key}
+      CLICKSEC_JOURNAL_UNITS:
+        ${CLICKSEC_JOURNAL_UNITS:?set one to eight comma-separated systemd
+        units}
+      CLICKSEC_JOURNAL_PATH: ${CLICKSEC_JOURNAL_PATH:-/var/log/journal}
+      CLICKSEC_OTLP_ENDPOINT:
+        ${CLICKSEC_OTLP_ENDPOINT:?set the ClickSec OTLP HTTP base URL}
+      OTEL_RESOURCE_ATTRIBUTES: >-
+        service.name=linux-system,host.name=${CLICKSEC_HOST_NAME:?set
+        CLICKSEC_HOST_NAME},deployment.environment.name=${CLICKSEC_ENVIRONMENT:?set
+        CLICKSEC_ENVIRONMENT}
+    volumes:
+      - ./journald-config.yaml:/etc/otelcol-contrib/journald-config.yaml:ro
+      - clicksec_agent_state:/var/lib/otelcol:rw
+      - type: bind
+        source: ${CLICKSEC_JOURNAL_PATH:-/var/log/journal}
+        target: /hostfs/journal
+        read_only: true
+        bind:
+          create_host_path: false
+      - /etc/machine-id:/etc/machine-id:ro
+      - /etc/hostname:/hostfs/etc/hostname:ro
+      - /etc/os-release:/hostfs/etc/os-release:ro
+      - /proc:/hostfs/proc:ro
+      - /sys:/hostfs/sys:ro
+    tmpfs:
+      - /tmp:noexec,nosuid,size=64m
+    stop_grace_period: 30s
+    logging:
+      driver: json-file
+      options:
+        max-file: '3'
+        max-size: 10m
+
+volumes:
+  clicksec_agent_state:

@@ -1,0 +1,341 @@
+[
+  {
+    "case": "syslog-udp-rfc3164",
+    "id": "syslogudp",
+    "definition": {
+      "schemaVersion": 1,
+      "version": 1,
+      "name": "Collector validation syslog UDP",
+      "enabled": true,
+      "target": { "role": "gateway" },
+      "sources": [
+        {
+          "name": "syslog-in",
+          "kind": "syslog",
+          "protocol": "udp",
+          "format": "rfc3164",
+          "listenPort": 5515
+        }
+      ],
+      "processors": [{ "preset": "batch-memory" }],
+      "routes": [{ "from": "syslog-in", "to": "clickhouse" }],
+      "destinations": [
+        { "name": "clickhouse", "kind": "clickhouse-team" }
+      ]
+    }
+  },
+  {
+    "case": "file-log",
+    "id": "filelog",
+    "definition": {
+      "schemaVersion": 1,
+      "version": 1,
+      "name": "Collector validation file log",
+      "enabled": true,
+      "target": { "role": "gateway" },
+      "sources": [
+        {
+          "name": "file-in",
+          "kind": "filelog",
+          "include": ["/var/log/clicksec/*.log"]
+        }
+      ],
+      "processors": [{ "preset": "batch-memory" }],
+      "routes": [{ "from": "file-in", "to": "clickhouse" }],
+      "destinations": [
+        { "name": "clickhouse", "kind": "clickhouse-team" }
+      ]
+    }
+  },
+  {
+    "case": "journald",
+    "id": "journald",
+    "definition": {
+      "schemaVersion": 1,
+      "version": 1,
+      "name": "Collector validation journald",
+      "enabled": true,
+      "target": { "role": "gateway" },
+      "sources": [
+        {
+          "name": "journal-in",
+          "kind": "journald",
+          "units": ["sshd.service"]
+        }
+      ],
+      "processors": [{ "preset": "batch-memory" }],
+      "routes": [{ "from": "journal-in", "to": "clickhouse" }],
+      "destinations": [
+        { "name": "clickhouse", "kind": "clickhouse-team" }
+      ]
+    }
+  },
+  {
+    "case": "windows-event-log",
+    "id": "windowsevent",
+    "definition": {
+      "schemaVersion": 1,
+      "version": 1,
+      "name": "Collector validation Windows Event Log",
+      "enabled": true,
+      "target": { "role": "gateway" },
+      "sources": [
+        {
+          "name": "windows-in",
+          "kind": "windowseventlog",
+          "channel": "Security"
+        }
+      ],
+      "processors": [{ "preset": "batch-memory" }],
+      "routes": [{ "from": "windows-in", "to": "clickhouse" }],
+      "destinations": [
+        { "name": "clickhouse", "kind": "clickhouse-team" }
+      ]
+    }
+  },
+  {
+    "case": "kafka",
+    "id": "kafka",
+    "definition": {
+      "schemaVersion": 1,
+      "version": 1,
+      "name": "Collector validation Kafka",
+      "enabled": true,
+      "target": { "role": "gateway" },
+      "sources": [
+        {
+          "name": "kafka-in",
+          "kind": "kafka",
+          "brokers": ["broker.internal:9092"],
+          "topic": "security-events"
+        }
+      ],
+      "processors": [{ "preset": "batch-memory" }],
+      "routes": [{ "from": "kafka-in", "to": "clickhouse" }],
+      "destinations": [
+        { "name": "clickhouse", "kind": "clickhouse-team" }
+      ]
+    }
+  },
+  {
+    "case": "kafka-sasl-plain",
+    "id": "kafkaplain",
+    "definition": {
+      "schemaVersion": 1,
+      "version": 1,
+      "name": "Collector validation Kafka SASL plain",
+      "enabled": true,
+      "target": { "role": "gateway" },
+      "sources": [
+        {
+          "name": "kafka-in",
+          "kind": "kafka",
+          "brokers": ["broker.internal:9092"],
+          "topic": "security-events",
+          "sasl": {
+            "mechanism": "plain",
+            "username": "collector",
+            "password": {
+              "secretRef": {
+                "kind": "env",
+                "name": "PIPELINE_KAFKA_PASSWORD"
+              }
+            }
+          }
+        }
+      ],
+      "processors": [{ "preset": "batch-memory" }],
+      "routes": [{ "from": "kafka-in", "to": "clickhouse" }],
+      "destinations": [
+        { "name": "clickhouse", "kind": "clickhouse-team" }
+      ]
+    }
+  },
+  {
+    "case": "kafka-sasl-scram-sha-256",
+    "id": "kafkascram256",
+    "definition": {
+      "schemaVersion": 1,
+      "version": 1,
+      "name": "Collector validation Kafka SASL SCRAM SHA 256",
+      "enabled": true,
+      "target": { "role": "gateway" },
+      "sources": [
+        {
+          "name": "kafka-in",
+          "kind": "kafka",
+          "brokers": ["broker.internal:9092"],
+          "topic": "security-events",
+          "sasl": {
+            "mechanism": "scram_sha_256",
+            "username": "collector",
+            "password": {
+              "secretRef": {
+                "kind": "env",
+                "name": "PIPELINE_KAFKA_PASSWORD"
+              }
+            }
+          }
+        }
+      ],
+      "processors": [{ "preset": "batch-memory" }],
+      "routes": [{ "from": "kafka-in", "to": "clickhouse" }],
+      "destinations": [
+        { "name": "clickhouse", "kind": "clickhouse-team" }
+      ]
+    }
+  },
+  {
+    "case": "kafka-sasl-scram-sha-512",
+    "id": "kafkascram512",
+    "definition": {
+      "schemaVersion": 1,
+      "version": 1,
+      "name": "Collector validation Kafka SASL SCRAM SHA 512",
+      "enabled": true,
+      "target": { "role": "gateway" },
+      "sources": [
+        {
+          "name": "kafka-in",
+          "kind": "kafka",
+          "brokers": ["broker.internal:9092"],
+          "topic": "security-events",
+          "sasl": {
+            "mechanism": "scram_sha_512",
+            "username": "collector",
+            "password": {
+              "secretRef": {
+                "kind": "env",
+                "name": "PIPELINE_KAFKA_PASSWORD"
+              }
+            }
+          }
+        }
+      ],
+      "processors": [{ "preset": "batch-memory" }],
+      "routes": [{ "from": "kafka-in", "to": "clickhouse" }],
+      "destinations": [
+        { "name": "clickhouse", "kind": "clickhouse-team" }
+      ]
+    }
+  },
+  {
+    "case": "webhook",
+    "id": "webhook",
+    "definition": {
+      "schemaVersion": 1,
+      "version": 1,
+      "name": "Collector validation webhook",
+      "enabled": true,
+      "target": { "role": "gateway" },
+      "sources": [
+        {
+          "name": "webhook-in",
+          "kind": "webhook",
+          "listenPort": 8088,
+          "path": "/events/security"
+        }
+      ],
+      "processors": [{ "preset": "batch-memory" }],
+      "routes": [{ "from": "webhook-in", "to": "clickhouse" }],
+      "destinations": [
+        { "name": "clickhouse", "kind": "clickhouse-team" }
+      ]
+    }
+  },
+  {
+    "case": "kubernetes-cluster",
+    "id": "k8scluster",
+    "definition": {
+      "schemaVersion": 1,
+      "version": 1,
+      "name": "Collector validation Kubernetes cluster",
+      "enabled": true,
+      "target": { "role": "gateway" },
+      "sources": [
+        {
+          "name": "cluster-in",
+          "kind": "kubernetes",
+          "mode": "cluster"
+        }
+      ],
+      "processors": [{ "preset": "batch-memory" }],
+      "routes": [{ "from": "cluster-in", "to": "clickhouse" }],
+      "destinations": [
+        { "name": "clickhouse", "kind": "clickhouse-team" }
+      ]
+    }
+  },
+  {
+    "case": "kubernetes-kubelet",
+    "id": "kubelet",
+    "definition": {
+      "schemaVersion": 1,
+      "version": 1,
+      "name": "Collector validation Kubernetes kubelet",
+      "enabled": true,
+      "target": { "role": "gateway" },
+      "sources": [
+        {
+          "name": "kubelet-in",
+          "kind": "kubernetes",
+          "mode": "kubelet"
+        }
+      ],
+      "processors": [{ "preset": "batch-memory" }],
+      "routes": [{ "from": "kubelet-in", "to": "clickhouse" }],
+      "destinations": [
+        { "name": "clickhouse", "kind": "clickhouse-team" }
+      ]
+    }
+  },
+  {
+    "case": "host-metrics",
+    "id": "hostmetrics",
+    "definition": {
+      "schemaVersion": 1,
+      "version": 1,
+      "name": "Collector validation host metrics",
+      "enabled": true,
+      "target": { "role": "gateway" },
+      "sources": [
+        {
+          "name": "host-in",
+          "kind": "hostmetrics",
+          "scrapers": [
+            "cpu",
+            "disk",
+            "filesystem",
+            "load",
+            "memory",
+            "network",
+            "paging",
+            "processes"
+          ]
+        }
+      ],
+      "processors": [{ "preset": "batch-memory" }],
+      "routes": [{ "from": "host-in", "to": "clickhouse" }],
+      "destinations": [
+        { "name": "clickhouse", "kind": "clickhouse-team" }
+      ]
+    }
+  },
+  {
+    "case": "otlp",
+    "id": "otlp",
+    "definition": {
+      "schemaVersion": 1,
+      "version": 1,
+      "name": "Collector validation OTLP",
+      "enabled": true,
+      "target": { "role": "gateway" },
+      "sources": [{ "name": "otlp-in", "kind": "otlp" }],
+      "processors": [{ "preset": "batch-memory" }],
+      "routes": [{ "from": "otlp-in", "to": "clickhouse" }],
+      "destinations": [
+        { "name": "clickhouse", "kind": "clickhouse-team" }
+      ]
+    }
+  }
+]

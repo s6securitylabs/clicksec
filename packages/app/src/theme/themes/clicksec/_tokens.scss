@@ -1,0 +1,536 @@
+/* ClickSec Theme Design Tokens */
+
+/* Blue accent theme for ClickSec branding */
+
+/* Uses ClickSec-scoped palette primitives */
+
+/*
+ * `chart-tokens` is split out so the chart palette is defined once,
+ * not duplicated across the dark/light blocks. Both scheme selectors
+ * @include it so specificity stays identical to declaring the vars
+ * inline; Sass inlines the body of the mixin at each call site, so
+ * the resulting CSS is byte-identical to the previous hand-duplicated
+ * shape. Categorical and semantic chart tokens come from the shared
+ * `chart-categorical-tokens` partial (two mixins: hues, then semantics).
+ */
+
+@use '../chart-categorical-tokens' as shared-chart;
+
+@mixin chart-tokens {
+  @include shared-chart.chart-categorical-tokens;
+  @include shared-chart.chart-semantic-tokens;
+}
+
+/* Dark Mode */
+.theme-clicksec[data-mantine-color-scheme='dark'] {
+  /* Brand Palette - Blue */
+  --palette-brand-50: #f0f5ff;
+  --palette-brand-100: #e1ecff;
+  --palette-brand-200: #c4d8ff;
+  --palette-brand-300: #94b7fe;
+  --palette-brand-400: #7ba3f6;
+  --palette-brand-500: #4a7ae4;
+  --palette-brand-600: #3461c9;
+  --palette-brand-700: #254dac;
+  --palette-brand-800: #1c3e8f;
+  --palette-brand-900: #17306d;
+  --palette-brand-base: #3461c9;
+
+  /* Neutral Palette - Dark Mode */
+  --palette-neutral-0: #fff;
+  --palette-neutral-100: #fafafa;
+  --palette-neutral-200: #dedede;
+  --palette-neutral-300: #bebebe;
+  --palette-neutral-400: #ababab;
+  --palette-neutral-500: #868686;
+  --palette-neutral-600: #717171;
+  --palette-neutral-650: #505050;
+  --palette-neutral-700: #3d3d3d;
+  --palette-neutral-712: #2e2e2e;
+  --palette-neutral-725: #232323;
+  --palette-neutral-750: #1b1b1b;
+  --palette-neutral-800: #171717;
+  --palette-neutral-900: #0a0a0a;
+  --palette-neutral-base: #171717;
+
+  /* Mantine Blue/Primary Override - Uses Brand Palette */
+  --mantine-color-blue-0: var(--palette-brand-50);
+  --mantine-color-blue-1: var(--palette-brand-100);
+  --mantine-color-blue-2: var(--palette-brand-200);
+  --mantine-color-blue-3: var(--palette-brand-300);
+  --mantine-color-blue-4: var(--palette-brand-400);
+  --mantine-color-blue-5: var(--palette-brand-500);
+  --mantine-color-blue-6: var(--palette-brand-600);
+  --mantine-color-blue-7: var(--palette-brand-700);
+  --mantine-color-blue-8: var(--palette-brand-800);
+  --mantine-color-blue-9: var(--palette-brand-900);
+
+  /* Mantine Gray Override - Uses Neutral Palette */
+  --mantine-color-gray-0: var(--palette-neutral-0);
+  --mantine-color-gray-1: var(--palette-neutral-100);
+  --mantine-color-gray-2: var(--palette-neutral-200);
+  --mantine-color-gray-3: var(--palette-neutral-300);
+  --mantine-color-gray-4: var(--palette-neutral-400);
+  --mantine-color-gray-5: var(--palette-neutral-500);
+  --mantine-color-gray-6: var(--palette-neutral-600);
+  --mantine-color-gray-7: var(--palette-neutral-700);
+  --mantine-color-gray-8: var(--palette-neutral-800);
+  --mantine-color-gray-9: var(--palette-neutral-900);
+
+  /* Mantine Dark Override - Uses Neutral Palette (inverted for dark backgrounds) */
+  --mantine-color-dark-0: var(--palette-neutral-200);
+  --mantine-color-dark-1: var(--palette-neutral-300);
+  --mantine-color-dark-2: var(--palette-neutral-400);
+  --mantine-color-dark-3: var(--palette-neutral-500);
+  --mantine-color-dark-4: var(--palette-neutral-700);
+  --mantine-color-dark-5: var(--palette-neutral-650);
+  --mantine-color-dark-6: var(--palette-neutral-725);
+  --mantine-color-dark-7: var(--palette-neutral-750);
+  --mantine-color-dark-8: var(--palette-neutral-800);
+  --mantine-color-dark-9: var(--palette-neutral-900);
+
+  /* ClickSec Palette Roles - Dark Mode Values */
+  --palette-border-default: #2a2a2a;
+  --palette-accent-default: var(--palette-brand-300);
+  --palette-accent-hover: var(--palette-brand-200);
+  --palette-accent-fill: var(--palette-brand-400);
+  --palette-accent-fill-hover: var(--palette-brand-300);
+  --palette-background-default: #0a0a0a;
+  --palette-background-muted: #1e1e1e;
+  --palette-text-default: #fafafa;
+  --palette-text-muted: #ababab;
+  --palette-text-disabled: #868686;
+  --palette-text-link-default: #94b7fe;
+  --palette-text-link-hover: #c4d8ff;
+  --palette-text-danger: #ff8e86;
+  --palette-title-default: #fafafa;
+  --palette-title-muted: #ababab;
+  --palette-outline-default: #94b7fe;
+  --palette-field-background-default: #141414;
+
+  /* Backgrounds - Using ClickSec palette primitives */
+  --color-bg-body: var(--palette-background-default);
+  --color-bg-surface: #141414;
+  --color-bg-inverted: var(--mantine-color-dark-1);
+  --color-bg-muted: var(--palette-background-muted);
+
+  /* "Sunken" = a recessed backdrop that sits *below* raised content. Use it for
+     the area behind `--color-bg-body` cards (e.g. dashboard tiles) so the cards
+     visually pop. It is intentionally darker/greyer than the body itself. */
+  --color-bg-sunken: color-mix(
+    in srgb,
+    var(--palette-background-default),
+    #000 20%
+  );
+  --color-bg-highlighted: rgb(80 80 80 / 70%);
+  --color-bg-table-stripe: rgb(255 255 255 / 4%);
+  --color-bg-sidenav: #101214;
+  --color-bg-sidebar: var(--palette-background-default);
+  --color-bg-sidenav-link-active: #242933;
+  --color-bg-sidenav-link-active-hover: #2e3542;
+  --color-bg-header: var(--palette-background-default);
+  --color-bg-modal: #171717;
+  --color-bg-hover: var(--palette-neutral-725);
+  --color-bg-active: var(--palette-neutral-800);
+
+  /* Highlight background for an interactive row inside a floating surface
+     (Select/Combobox options, Menu items, popover/dropdown lists) when it is
+     hovered or is the currently-selected entry. */
+  --color-bg-option-active: var(--palette-neutral-712);
+  --color-bg-field: var(--palette-field-background-default);
+  --color-bg-field-highlighted: var(--palette-neutral-650);
+  --color-bg-field-addon: var(--palette-neutral-712);
+  --color-bg-neutral: #52555b;
+  --color-bg-success: #22c55e;
+  --color-bg-danger: #f14d4c;
+  --color-bg-warning: #eba941;
+  --color-bg-brand: var(--palette-accent-fill);
+  --color-bg-brand-hover: var(--palette-accent-fill-hover);
+
+  /* Subtle tinted backgrounds (+ hover) for semantic callouts (Alert, soft
+     Button/ActionIcon). Each pairs with its
+     `--color-text-*` colour at 4.5:1 or better. */
+  --color-bg-danger-subtle: #4b1d1b;
+  --color-bg-danger-subtle-hover: #642724;
+  --color-bg-warning-subtle: #422f13;
+  --color-bg-warning-subtle-hover: #553d1a;
+  --color-bg-success-subtle: #173523;
+  --color-bg-success-subtle-hover: #20462f;
+  --color-bg-info-subtle: #192f46;
+  --color-bg-info-subtle-hover: #233f5b;
+
+  /* Primary Button */
+  --color-primary-button-bg: var(--palette-accent-fill);
+  --color-primary-button-bg-hover: var(--palette-accent-fill-hover);
+  --color-primary-button-text: #090d16;
+
+  /* Borders & Dividers */
+  --color-border: var(--palette-border-default);
+  --color-border-emphasis: var(--mantine-color-dark-4);
+  --color-border-muted: var(--palette-border-default);
+
+  /* Text - Using ClickSec palette primitives */
+  --color-text: var(--palette-text-default);
+  --color-text-inverted: var(--palette-background-default);
+  --color-text-primary: var(--palette-accent-default);
+  --color-text-primary-hover: var(--palette-text-link-hover);
+  --color-text-secondary: var(--palette-text-muted);
+  --color-text-muted: var(--palette-text-muted);
+  --color-text-muted-hover: var(--palette-title-muted);
+  --color-text-brand: var(--palette-accent-default);
+  --color-text-brand-hover: var(--palette-text-link-hover);
+  --color-text-success: #6cd092;
+  --color-text-success-hover: #8fe0ae;
+  --color-text-danger: var(--palette-text-danger);
+  --color-text-warning: #edbb64;
+  --color-text-info: #7fbef3;
+  --color-text-sidenav-link: var(--palette-text-default);
+  --color-text-sidenav-link-active: var(--palette-text-default);
+
+  /* Icons */
+  --color-icon-primary: #d5d7e0;
+  --color-icon-muted: #868686;
+
+  /* Overlay & Backdrop */
+  --color-overlay: rgb(0 0 0 / 60%);
+  --color-backdrop: rgb(0 0 0 / 40%);
+
+  /* States */
+  --color-state-hover: #232323;
+  --color-state-selected: #242933;
+  --color-state-focus: #2e3542;
+  --color-outline-focus: var(--palette-outline-default);
+  --input-bd-focus: var(--palette-outline-default);
+
+  /* Slider */
+  --color-slider-bar: var(--palette-accent-default);
+  --color-slider-thumb: var(--palette-accent-default);
+  --color-slider-thumb-border: var(--palette-accent-default);
+  --color-slider-dot: var(--palette-text-muted);
+  --color-slider-dot-active: var(--palette-brand-300);
+
+  /* Code / Misc UI */
+  --color-bg-code: var(--palette-neutral-725);
+  --color-border-code: #3d3d3d;
+  --color-bg-kbd: var(--palette-background-default);
+
+  /* JSON Syntax Highlighting */
+  --color-json-string: #ffd966;
+  --color-json-number: #f59e0b;
+  --color-json-boolean: #f59e0b;
+  --color-json-key: #a78bfa;
+  --color-json-object: #ffd966;
+  --color-json-array: #ffd966;
+  --color-json-punctuation: #868686;
+
+  @include chart-tokens;
+
+  /* Visualization Range Selector (minimap viewports, brush ranges, etc.) */
+  --color-viz-range-handle: var(--palette-accent-fill);
+  --color-viz-range-handle-grip: #fff;
+  --color-viz-range-border: var(--palette-brand-300);
+  --color-viz-range-overlay: rgb(0 0 0 / 20%);
+  --color-viz-range-brush: rgb(47 111 237 / 20%);
+  --color-viz-range-brush-border: rgb(122 167 255 / 50%);
+
+  /* Shadows */
+  --shadow-drawer: -4px 0 24px rgb(0 0 0 / 25%);
+
+  /* "Unknown": a rule that could not be judged. Its own colour, so that missing
+     data never looks healthy (green) or merely quiet (grey). */
+  --color-bg-unknown-subtle: #31254d;
+  --color-text-unknown: #c3b0fd;
+
+  /* A check that ran and found nothing wrong, in the strip of last checks. */
+  --color-bg-check-ok: #717171;
+
+  /* The chosen part of a segmented control. */
+  --color-bg-segment-active: #3d3d3d;
+
+  /* Edge of a control. Stronger than the lines between rows. */
+  --color-border-control: #3d3d3d;
+
+  /* Mantine draws secondary text with this. The default is too pale. */
+  --mantine-color-dimmed: var(--palette-text-muted) !important;
+  --mantine-color-placeholder: var(--palette-text-muted) !important;
+  --mantine-color-error: var(--palette-text-danger) !important;
+
+  /* A button that cannot be used now: flat and grey, but still readable. */
+  --mantine-color-disabled: var(--palette-neutral-725) !important;
+  --mantine-color-disabled-color: var(--palette-text-muted) !important;
+
+  /* Mantine Overrides */
+  --mantine-color-body: var(--color-bg-body) !important;
+  --mantine-color-text: var(--color-text) !important;
+  --mantine-color-anchor: var(--palette-text-link-default) !important;
+
+  /* Tabler icons default stroke width - Set default stroke-width to 1.5 for Tabler icons (instead of default 2). This only affects SVGs that have a stroke attribute set. Can be overridden on individual icons by setting strokeWidth prop */
+  .tabler-icon {
+    stroke-width: 1.5;
+  }
+}
+
+/* Light Mode */
+.theme-clicksec[data-mantine-color-scheme='light'] {
+  /* Brand Palette - Blue */
+  --palette-brand-50: #f0f5ff;
+  --palette-brand-100: #e1ecff;
+  --palette-brand-200: #c4d8ff;
+  --palette-brand-300: #94b7fe;
+  --palette-brand-400: #7ba3f6;
+  --palette-brand-500: #4a7ae4;
+  --palette-brand-600: #3461c9;
+  --palette-brand-700: #254dac;
+  --palette-brand-800: #1c3e8f;
+  --palette-brand-900: #17306d;
+  --palette-brand-base: #3461c9;
+
+  /* Slate Palette - Light Mode */
+  --palette-slate-25: #fafafa;
+  --palette-slate-50: #f5f5f5;
+  --palette-slate-100: #e5e5e5;
+  --palette-slate-200: #cecece;
+  --palette-slate-300: #bebebe;
+  --palette-slate-400: #9e9e9e;
+  --palette-slate-500: #717171;
+  --palette-slate-600: #636363;
+  --palette-slate-700: #505050;
+  --palette-slate-725: #3d3d3d;
+  --palette-slate-800: #2e2e2e;
+  --palette-slate-900: #0a0a0a;
+  --palette-slate-base: #2e2e2e;
+
+  /* Mantine Blue/Primary Override - Uses Brand Palette */
+  --mantine-color-blue-0: var(--palette-brand-50);
+  --mantine-color-blue-1: var(--palette-brand-100);
+  --mantine-color-blue-2: var(--palette-brand-200);
+  --mantine-color-blue-3: var(--palette-brand-300);
+  --mantine-color-blue-4: var(--palette-brand-400);
+  --mantine-color-blue-5: var(--palette-brand-500);
+  --mantine-color-blue-6: var(--palette-brand-600);
+  --mantine-color-blue-7: var(--palette-brand-700);
+  --mantine-color-blue-8: var(--palette-brand-800);
+  --mantine-color-blue-9: var(--palette-brand-900);
+
+  /* Mantine Gray Override - Uses Slate Palette */
+  --mantine-color-gray-0: var(--palette-slate-25);
+  --mantine-color-gray-1: var(--palette-slate-50);
+  --mantine-color-gray-2: var(--palette-slate-100);
+  --mantine-color-gray-3: var(--palette-slate-200);
+  --mantine-color-gray-4: var(--palette-slate-300);
+  --mantine-color-gray-5: var(--palette-slate-400);
+  --mantine-color-gray-6: var(--palette-slate-500);
+  --mantine-color-gray-7: var(--palette-slate-600);
+  --mantine-color-gray-8: var(--palette-slate-700);
+  --mantine-color-gray-9: var(--palette-slate-800);
+
+  /* Mantine Dark Override - Uses Slate Palette */
+  --mantine-color-dark-0: var(--palette-slate-100);
+  --mantine-color-dark-1: var(--palette-slate-200);
+  --mantine-color-dark-2: var(--palette-slate-300);
+  --mantine-color-dark-3: var(--palette-slate-400);
+  --mantine-color-dark-4: var(--palette-slate-500);
+  --mantine-color-dark-5: var(--palette-slate-600);
+  --mantine-color-dark-6: var(--palette-slate-700);
+  --mantine-color-dark-7: var(--palette-slate-800);
+  --mantine-color-dark-8: var(--palette-slate-900);
+  --mantine-color-dark-9: var(--palette-slate-900);
+
+  /* ClickSec Palette Roles - Light Mode Values */
+  --palette-border-default: #e5e5e5;
+  --palette-accent-default: #254dac;
+  --palette-accent-hover: #1c3e8f;
+  --palette-accent-fill: #254dac;
+  --palette-accent-fill-hover: #1c3e8f;
+  --palette-background-default: #fff;
+  --palette-background-muted: #f5f5f5;
+  --palette-text-default: #0a0a0a;
+  --palette-text-muted: #636363;
+  --palette-text-disabled: #868686;
+  --palette-text-link-default: #254dac;
+  --palette-text-link-hover: #1c3e8f;
+  --palette-text-danger: #c51e21;
+  --palette-title-default: #0a0a0a;
+  --palette-title-muted: #636363;
+  --palette-outline-default: #254dac;
+  --palette-field-background-default: #fff;
+
+  /* Backgrounds - Using ClickSec palette primitives */
+  --color-bg-body: var(--palette-background-default);
+  --color-bg-surface: var(--palette-background-default);
+  --color-bg-inverted: var(--mantine-color-dark-3);
+  --color-bg-muted: var(--palette-background-muted);
+
+  /* "Sunken" = a recessed backdrop that sits *below* raised content. Use it for
+     the area behind `--color-bg-body` cards (e.g. dashboard tiles) so the cards
+     visually pop. It is intentionally slightly darker than the body itself. */
+  --color-bg-sunken: color-mix(
+    in srgb,
+    var(--palette-background-muted) 55%,
+    #fff
+  );
+  --color-bg-highlighted: rgb(241 243 245 / 80%);
+  --color-bg-table-stripe: rgb(0 0 0 / 3%);
+  --color-bg-sidenav: #fafafa;
+  --color-bg-sidebar: var(--palette-background-default);
+  --color-bg-sidenav-link-active: #e8edf7;
+  --color-bg-sidenav-link-active-hover: #dbe3f3;
+  --color-bg-header: var(--palette-background-default);
+  --color-bg-modal: var(--palette-background-default);
+  --color-bg-hover: #f0f0f0;
+  --color-bg-active: #e5e5e5;
+
+  /* Highlight background for an interactive row inside a floating surface
+     (Select/Combobox options, Menu items, popover/dropdown lists) when it is
+     hovered or is the currently-selected entry. */
+  --color-bg-option-active: var(--palette-background-muted);
+  --color-bg-field: var(--palette-field-background-default);
+  --color-bg-field-highlighted: var(--palette-background-default);
+  --color-bg-field-addon: var(--palette-background-default);
+  --color-bg-neutral: #adb5bd;
+  --color-bg-success: #16a34a;
+  --color-bg-danger: #db2c2b;
+  --color-bg-warning: #d57c11;
+
+  /* Subtle tinted backgrounds (+ hover) for semantic callouts (Alert, soft
+     Button/ActionIcon). Each pairs with its
+     `--color-text-*` colour at 4.5:1 or better. */
+  --color-bg-danger-subtle: #ffe7e4;
+  --color-bg-danger-subtle-hover: #ffd5d0;
+  --color-bg-warning-subtle: #fff0cc;
+  --color-bg-warning-subtle-hover: #fde1a7;
+  --color-bg-success-subtle: #daf7e3;
+  --color-bg-success-subtle-hover: #c3eed0;
+  --color-bg-info-subtle: #e0f1ff;
+  --color-bg-info-subtle-hover: #c9e5ff;
+  --color-bg-brand: var(--palette-accent-fill);
+  --color-bg-brand-hover: var(--palette-accent-fill-hover);
+
+  /* Primary Button */
+  --color-primary-button-bg: var(--palette-accent-fill);
+  --color-primary-button-bg-hover: var(--palette-accent-fill-hover);
+  --color-primary-button-text: #fff;
+
+  /* Borders & Dividers */
+  --color-border: var(--palette-border-default);
+  --color-border-emphasis: var(--mantine-color-dark-1);
+  --color-border-muted: rgb(0 0 0 / 8%);
+
+  /* Text - Using ClickSec palette primitives */
+  --color-text: var(--palette-text-default);
+  --color-text-inverted: var(--palette-background-default);
+  --color-text-primary: var(--palette-text-link-default);
+  --color-text-primary-hover: var(--palette-text-link-hover);
+  --color-text-secondary: var(--palette-text-muted);
+  --color-text-muted: var(--palette-text-muted);
+  --color-text-muted-hover: var(--palette-title-default);
+  --color-text-brand: var(--palette-accent-default);
+  --color-text-brand-hover: var(--palette-text-link-hover);
+  --color-text-success: #00713e;
+  --color-text-success-hover: #00592f;
+  --color-text-danger: var(--palette-text-danger);
+  --color-text-warning: #8a4b00;
+  --color-text-info: #0465af;
+  --color-text-sidenav-link: var(--palette-text-default);
+  --color-text-sidenav-link-active: var(--palette-text-default);
+
+  /* Icons */
+  --color-icon-primary: #343a40;
+  --color-icon-muted: #717171;
+
+  /* Overlay & Backdrop */
+  --color-overlay: rgb(0 0 0 / 30%);
+  --color-backdrop: rgb(0 0 0 / 15%);
+
+  /* States */
+  --color-state-hover: #f0f0f0;
+  --color-state-selected: #e8edf7;
+  --color-state-focus: #dbe3f3;
+  --color-outline-focus: var(--palette-outline-default);
+
+  /* Slider */
+  --color-slider-bar: var(--palette-accent-default);
+  --color-slider-thumb: var(--palette-accent-default);
+  --color-slider-thumb-border: var(--palette-accent-default);
+  --color-slider-dot: var(--palette-text-muted);
+  --color-slider-dot-active: var(--mantine-color-dark-3);
+
+  /* Code / Misc UI */
+  --color-bg-code: var(--palette-slate-50);
+  --color-border-code: #dedede;
+  --color-bg-kbd: var(--palette-background-muted);
+
+  /* JSON Syntax Highlighting */
+  --color-json-string: #997300;
+  --color-json-number: #d97706;
+  --color-json-boolean: #d97706;
+  --color-json-key: #7c3aed;
+  --color-json-object: #997300;
+  --color-json-array: #997300;
+  --color-json-punctuation: #717171;
+
+  @include chart-tokens;
+
+  /* Visualization Range Selector (minimap viewports, brush ranges, etc.) */
+  --color-viz-range-handle: var(--mantine-color-indigo-8);
+  --color-viz-range-handle-grip: var(--mantine-color-indigo-1);
+  --color-viz-range-border: var(--mantine-color-indigo-8);
+  --color-viz-range-overlay: rgb(0 0 0 / 4%);
+  --color-viz-range-brush: rgb(67 126 239 / 20%);
+  --color-viz-range-brush-border: var(--mantine-color-indigo-8);
+
+  /* Shadows */
+  --shadow-drawer: -4px 0 24px rgb(0 0 0 / 4%);
+
+  /* "Unknown": a rule that could not be judged. Its own colour, so that missing
+     data never looks healthy (green) or merely quiet (grey). */
+  --color-bg-unknown-subtle: #efebff;
+  --color-text-unknown: #6d47b8;
+
+  /* A check that ran and found nothing wrong, in the strip of last checks. */
+  --color-bg-check-ok: #868fa2;
+
+  /* The chosen part of a segmented control. */
+  --color-bg-segment-active: #fff;
+
+  /* Edge of a control. Stronger than the lines between rows. */
+  --color-border-control: #d0d0d0;
+
+  /* Mantine draws secondary text with this. The default is too pale. */
+  --mantine-color-dimmed: var(--palette-text-muted) !important;
+  --mantine-color-placeholder: var(--palette-text-muted) !important;
+  --mantine-color-error: var(--palette-text-danger) !important;
+
+  /* A button that cannot be used now: flat and grey, but still readable. */
+  --mantine-color-disabled: var(--palette-slate-50) !important;
+  --mantine-color-disabled-color: var(--palette-text-muted) !important;
+
+  /* Mantine Overrides */
+  --mantine-color-body: var(--color-bg-body) !important;
+  --mantine-color-text: var(--color-text) !important;
+  --mantine-color-anchor: var(--palette-text-link-default) !important;
+
+  /* Tabler icons default stroke width - Set default stroke-width to 1.5 for Tabler icons (instead of default 2). This only affects SVGs that have a stroke attribute set. Can be overridden on individual icons by setting strokeWidth prop */
+  .tabler-icon {
+    stroke-width: 1.5;
+  }
+}
+
+/* Switch checked-state overrides
+ * Mantine's `:checked + .track` rule sets:
+ *   --switch-bg: var(--switch-color)             (blue accent)
+ *   --switch-text-color: var(--mantine-color-white)
+ * That hard-codes white for the on-label text, and the thumb stays at
+ * its default `var(--mantine-color-white)` background. Both fail
+ * contrast on the ClickSec accent.
+ *
+ * Override the cascade on the track sibling so the on-label text and
+ * the thumb take the inverse of the accent color. Targeting the input
+ * by `role` + `data-checked` (both set by Mantine in `Switch.tsx`)
+ * keeps this independent of Mantine's auto-generated CSS module class
+ * names. The semantic primary-button foreground is scheme-aware and meets the
+ * checked-state contrast requirement in both modes. */
+.theme-clicksec input[role='switch'][data-checked='true'] + * {
+  --switch-text-color: var(--color-primary-button-text);
+  --switch-thumb-bg: var(--color-primary-button-text);
+}

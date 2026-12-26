@@ -1,0 +1,23 @@
+FROM clickhouse/clickhouse-server:26.8-alpine@sha256:8f1dd1ec7213410276c8e9aee11b25b458fe9d53eee13ad8cfdf7c79e36aad17
+
+ARG CLICKSEC_RELEASE_REVISION
+ARG CLICKSEC_RELEASE_VERSION
+# Where people find the source of this image. Empty unless the build names it.
+ARG CLICKSEC_SOURCE_URL=
+
+# The upstream 26.8.2.7 image was published before these Alpine 3.24 fixes.
+# Versions are security floors: Alpine publishes only the newest build, so an
+# exact pin breaks when a fix ships.
+RUN apk add --no-cache --upgrade \
+  'libcrypto3>=3.5.9-r0' \
+  'libssl3>=3.5.9-r0' \
+  'zlib>=1.3.2-r1'
+
+COPY LICENSE NOTICE /licenses/clicksec/
+COPY licenses/ /licenses/clicksec/licenses/
+RUN sh /licenses/clicksec/licenses/describe-image.sh "$CLICKSEC_SOURCE_URL" "$CLICKSEC_RELEASE_REVISION" "$CLICKSEC_RELEASE_VERSION"
+
+LABEL org.opencontainers.image.source="${CLICKSEC_SOURCE_URL}" \
+  org.opencontainers.image.revision="${CLICKSEC_RELEASE_REVISION}" \
+  org.opencontainers.image.version="${CLICKSEC_RELEASE_VERSION}" \
+  org.opencontainers.image.licenses="Apache-2.0"

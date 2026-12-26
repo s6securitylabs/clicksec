@@ -1,0 +1,38 @@
+{
+  "id": "validate-syslog",
+  "definition": {
+    "schemaVersion": 1,
+    "version": 1,
+    "name": "Collector validation syslog",
+    "enabled": true,
+    "target": {
+      "role": "edge"
+    },
+    "sources": [
+      {
+        "name": "syslog-in",
+        "kind": "syslog",
+        "protocol": "tcp",
+        "format": "rfc5424",
+        "listenPort": 5514
+      }
+    ],
+    "processors": [
+      {
+        "preset": "batch-memory"
+      }
+    ],
+    "routes": [
+      {
+        "from": "syslog-in",
+        "to": "clickhouse"
+      }
+    ],
+    "destinations": [
+      {
+        "name": "clickhouse",
+        "kind": "clickhouse-team"
+      }
+    ]
+  }
+}

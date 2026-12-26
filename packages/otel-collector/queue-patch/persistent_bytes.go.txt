@@ -1,0 +1,120 @@
+// Copyright The OpenTelemetry Authors
+// SPDX-License-Identifier: Apache-2.0
+// Modified by S6 Studios for ClickSec.
+
+package queue
+
+import (
+	"context"
+	"fmt"
+	"math"
+
+	"google.golang.org/protobuf/proto"
+
+	"go.opentelemetry.io/collector/exporter/exporterhelper/internal/experr"
+	"go.opentelemetry.io/collector/exporter/exporterhelper/internal/request"
+	"go.opentelemetry.io/collector/extension/xextension/storage"
+)
+
+// offerPersistent publishes all capacity/index changes only after storage commit.
+// Byte queues bound the full stored request, including context/metadata, not just
+// telemetry. Request/item queues preserve their original capacity units.
+// Database keys/pages, free pages and transaction overhead are not queue bytes;
+// deployments still need filesystem headroom and compaction/overflow controls.
+func (pq *persistentQueue[T]) offerPersistent(ctx context.Context, req T) error {
+	if pq.stopped {
+		return experr.NewShutdownErr(nil)
+	}
+	raw, err := pq.encoding.Marshal(ctx, req)
+	if err != nil {
+		return err
+	}
+	if raw == nil {
+		return fmt.Errorf("marshal persistent queue request: %w", errValueNotSet)
+	}
+	size := pq.activeSizer.Sizeof(req)
+	bytesSize := pq.bytesSizer.Sizeof(req)
+	if pq.sizerType == request.SizerTypeBytes {
+		size = int64(len(raw))
+		bytesSize = size
+	}
+	// Oversized byte requests can never fit, even with blocking enabled.
+	if pq.sizerType == request.SizerTypeBytes && size > pq.capacity {
+		return ErrQueueIsFull
+	}
+	for pq.internalSize() > pq.capacity-size {
+		if !pq.blockOnOverflow {
+			return ErrQueueIsFull
+		}
+		if err := pq.hasMoreSpace.Wait(ctx); err != nil {
+			return err
+		}
+		if pq.stopped {
+			return experr.NewShutdownErr(nil)
+		}
+	}
+	if pq.metadata.WriteIndex == math.MaxUint64 {
+		return fmt.Errorf("persistent queue write index exhausted: %w", errInvalidValue)
+	}
+	next := proto.Clone(&pq.metadata).(*PersistentMetadata)
+	next.ItemsSize += pq.itemsSizer.Sizeof(req)
+	next.BytesSize += bytesSize
+	next.WriteIndex++
+	metadataBytes, err := proto.Marshal(next)
+	if err != nil {
+		return err
+	}
+	if err := pq.client.Batch(ctx,
+		storage.SetOperation(metadataKey, metadataBytes),
+		storage.SetOperation(getItemKey(next.WriteIndex-1), raw)); err != nil {
+		return err
+	}
+	proto.Reset(&pq.metadata)
+	proto.Merge(&pq.metadata, next)
+	pq.hasMoreElements.Signal()
+	return nil
+}
+
+// restoredSerializedBytes upgrades historical counters and validates all pending
+// byte-queue requests. Dispatched buffers have already been validated by restore.
+// Reads are bounded in chunks so reconciliation doesn't retain the whole queue.
+func (pq *persistentQueue[T]) restoredSerializedBytes(ctx context.Context, dispatched []*storage.Operation) (int64, error) {
+	var total int64
+	add := func(op *storage.Operation) error {
+		if op.Value == nil {
+			return fmt.Errorf("reconcile persistent queue request %s: %w", op.Key, errValueNotSet)
+		}
+		size := int64(len(op.Value))
+		if size > math.MaxInt64-total {
+			return fmt.Errorf("persistent queue byte count overflow: %w", errInvalidValue)
+		}
+		total += size
+		return nil
+	}
+	for _, op := range dispatched {
+		if err := add(op); err != nil {
+			return 0, err
+		}
+	}
+	index := pq.metadata.ReadIndex
+	for index != pq.metadata.WriteIndex {
+		count := min(uint64(256), pq.metadata.WriteIndex-index)
+		ops := make([]*storage.Operation, int(count))
+		for i := range ops {
+			ops[i] = storage.GetOperation(getItemKey(index + uint64(i)))
+		}
+		if err := pq.client.Batch(ctx, ops...); err != nil {
+			return 0, fmt.Errorf("read persistent queue byte reconciliation: %w", err)
+		}
+		for _, op := range ops {
+			if err := add(op); err != nil {
+				return 0, err
+			}
+			if _, _, err := pq.encoding.Unmarshal(op.Value); err != nil {
+				return 0, fmt.Errorf("decode pending persistent queue request %s: %w", op.Key, err)
+			}
+		}
+		index += count
+	}
+	return total, nil
+}

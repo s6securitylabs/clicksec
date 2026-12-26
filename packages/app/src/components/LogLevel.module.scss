@@ -1,0 +1,23 @@
+/* The severity that a log line came with. */
+.level {
+  display: inline-block;
+  padding: 0 6px;
+  border-radius: 99px;
+  font-weight: 500;
+  line-height: 16px;
+}
+
+.error {
+  background: var(--color-bg-danger-subtle);
+  color: var(--color-text-danger);
+}
+
+.warn {
+  background: var(--color-bg-warning-subtle);
+  color: var(--color-text-warning);
+}
+
+.other {
+  background: var(--color-bg-muted);
+  color: var(--color-text-muted);
+}

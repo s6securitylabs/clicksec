@@ -1,0 +1,1 @@
+SELECT SeverityText, SeverityNumber, LogAttributes['clicksec.level_guessed'], replaceAll(Body, '"', '''') FROM otel_logs WHERE ResourceAttributes['suite-id'] = 'severity-inference' AND ResourceAttributes['test-id'] = 'guessed-mark' ORDER BY (toStartOfFiveMinutes(Timestamp), Timestamp) FORMAT CSV

@@ -1,0 +1,8 @@
+exporters:
+  debug/proof:
+    verbosity: detailed
+
+service:
+  pipelines:
+    logs/linux:
+      exporters: [debug/proof, otlp_http/clicksec]

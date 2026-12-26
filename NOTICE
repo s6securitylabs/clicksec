@@ -1,0 +1,85 @@
+ClickSec
+Copyright (C) 2026 S6 Studios (previously S6 Security Labs)
+
+This program is free software: you can redistribute it and/or modify it under
+the terms of the GNU Affero General Public License as published by the Free
+Software Foundation, version 3 only (SPDX: AGPL-3.0-only). See LICENSE.
+
+This program is distributed in the hope that it will be useful, but WITHOUT
+ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+FOR A PARTICULAR PURPOSE. See the GNU Affero General Public License for more
+details.
+
+If you modify ClickSec and let users interact with it over a network, section
+13 of the license requires you to offer those users the Corresponding Source of
+your modified version.
+
+-------------------------------------------------------------------------------
+Third-party code in this repository
+-------------------------------------------------------------------------------
+
+HyperDX
+  ClickSec is derived from HyperDX (https://github.com/hyperdxio/hyperdx).
+  Copyright (c) 2023 DeploySentinel, Inc.
+  Licensed under the MIT License; the full notice is in licenses/HyperDX-MIT.txt.
+  The HyperDX code remains available under the MIT License. ClickSec's own
+  changes and additions are licensed under AGPL-3.0-only, so the combined work
+  is distributed under AGPL-3.0-only.
+
+OpenTelemetry
+  Files that carry "Copyright The OpenTelemetry Authors" and
+  "SPDX-License-Identifier: Apache-2.0" are derived from OpenTelemetry
+  Collector sources and remain under the Apache License, Version 2.0. They are
+  marked where S6 Studios modified them. The license text is in
+  licenses/Apache-2.0.txt. These include:
+    packages/otel-collector/fluentforward-patch/
+    packages/otel-collector/queue-patch/
+    packages/otel-collector/standard-exporter-patch/
+  The Lake admission smoke-test probes under
+  smoke-tests/reference-deployment/lake-admission/ are also Apache-2.0.
+
+Pyodide 0.27.2, in packages/app/public/pyodide/
+  The web page uses it to group similar logs. Copyright Pyodide contributors and
+  Mozilla, Mozilla Public License 2.0: licenses/pyodide/Pyodide-MPL-2.0.txt.
+  Source: https://github.com/pyodide/pyodide/tree/0.27.2
+  It contains Python 3.12.7, under the license in
+  licenses/pyodide/Python-3.12.txt.
+  The packages beside it (cachetools, drain3, jsonpickle, micropip, packaging)
+  each hold their own license inside the .whl file.
+
+-------------------------------------------------------------------------------
+What a ClickSec image contains
+-------------------------------------------------------------------------------
+
+Every image that ClickSec builds has a folder /licenses/clicksec with this file,
+LICENSE, the texts in licenses/, and:
+
+  SOURCE.txt           where the source of the image is, and its exact revision
+  SYSTEM-PACKAGES.txt  the system packages, with licenses and sources
+  NPM-PACKAGES.txt     the npm packages with their license texts (app and API)
+  GO-MODULES.txt       the Go modules with their license texts (images with Go
+                       programs of ours; for age it is in
+                       /opt/clicksec/licenses/age)
+
+Node.js: /usr/local/LICENSE in the app and API images.
+age: BSD-3-Clause, /opt/clicksec/licenses/age/LICENSE.
+Fonts of the web page: Inter, Roboto, Roboto Mono, IBM Plex Mono and Geist, all
+  under the SIL Open Font License 1.1, in licenses/fonts/. The build fetches them
+  from Google Fonts.
+sharp and libvips, which come with Next.js: Apache-2.0 and LGPL-3.0-or-later.
+  Source: https://github.com/lovell/sharp-libvips
+ClickHouse: Apache-2.0, Copyright ClickHouse, Inc. The license is in
+  /usr/share/doc/clickhouse-server/LICENSE in that image.
+RustFS: Apache-2.0, licenses/Apache-2.0.txt.
+  Source: https://github.com/rustfs/rustfs
+MongoDB: Server Side Public License, version 1,
+  licenses/MongoDB-SSPL-1.0.txt. See below.
+
+MongoDB
+  This repository holds only a build file, which takes the unchanged MongoDB
+  server from its official Docker image, removes tools that ClickSec does not
+  use, and adds a rebuilt gosu (Apache-2.0) and js-yaml (MIT). It holds no
+  MongoDB code, and ClickSec publishes no image with MongoDB in it.
+  MongoDB is a separate program, not part of ClickSec and not under the AGPL.
+  Whoever passes on an image with it, or offers MongoDB itself to others as a
+  service, has to follow the SSPL.

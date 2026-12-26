@@ -1,0 +1,6 @@
+"error",17,"true","ERROR: guessed from a word"
+"info",9,"true","nothing in here, so info"
+"error",17,"","{'level':'error','message':'from a level field in the text'}"
+"warn",13,"","set by the sender, not ERROR"
+"warn",13,"","{'level':'fatal','message':'the sender's own level field wins'}"
+"error",17,"true","{'clicksec.level_guessed':'no','message':'an error, and the text claims it is no guess'}"

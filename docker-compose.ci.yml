@@ -1,0 +1,71 @@
+name: hdx-ci
+services:
+  otel-collector:
+    image: hdx-ci-otel-collector
+    build:
+      context: .
+      dockerfile: docker/otel-collector/Dockerfile
+      target: dev
+    environment:
+      CLICKHOUSE_ENDPOINT: 'tcp://ch-server:9000?dial_timeout=10s'
+      HYPERDX_OTEL_EXPORTER_CLICKHOUSE_DATABASE: ${HYPERDX_OTEL_EXPORTER_CLICKHOUSE_DATABASE}
+      HYPERDX_OTEL_EXPORTER_TABLES_TTL: '87600h'
+      HYPERDX_API_KEY: ${HYPERDX_API_KEY}
+      HYPERDX_LOG_LEVEL: ${HYPERDX_LOG_LEVEL}
+    volumes:
+      - ./docker/otel-collector/config.yaml:/etc/otelcol-contrib/config.yaml:ro
+      - otel_gateway_queues:/var/lib/clicksec/queues/gateway
+    restart: on-failure
+    networks:
+      - internal
+    # The schema seed pings ClickHouse once and exits if it is not up yet.
+    # The bounded test launcher disables restarts, so wait for health first.
+    depends_on:
+      ch-server:
+        condition: service_healthy
+  ch-server:
+    image: clickhouse/clickhouse-server:26.5-alpine
+    environment:
+      # default settings
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: 1
+    volumes:
+      - ./docker/clickhouse/local/config.xml:/etc/clickhouse-server/config.xml:ro
+      - ./docker/clickhouse/local/users.xml:/etc/clickhouse-server/users.xml:ro
+      - ./docker/clickhouse/test/api-user.xml:/etc/clickhouse-server/users.d/api-user.xml:ro
+      # Fits the test launcher's 512-PID container limit; see the file.
+      - ./docker/clickhouse/test/thread-bounds.xml:/etc/clickhouse-server/config.d/thread-bounds.xml:ro
+    restart: on-failure
+    # The test launcher shares 6 GB between the services. Set these to use less.
+    mem_limit: ${HDX_CI_CH_MEMORY:-6g}
+    ports:
+      - '127.0.0.1:${HDX_CI_CH_PORT:-18123}:8123' # http api
+    networks:
+      - internal
+    healthcheck:
+      test:
+        wget -O /dev/null --no-verbose --tries=1 http://127.0.0.1:8123/ping ||
+        exit 1
+      interval: 1s
+      timeout: 1s
+      retries: 60
+  db:
+    init: true
+    image: mongo:5.0.32-focal
+    mem_limit: ${HDX_CI_MONGO_MEMORY:-6g}
+    command: --port 29999 --replSet hdx-ci-rs --bind_ip_all
+    # MongoDB recommends 64000 open files. Docker's default of 1024 runs out
+    # once the integration suite has created a few hundred collections and
+    # indexes, and WiredTiger then aborts the server (EMFILE).
+    ulimits:
+      nofile:
+        soft: 64000
+        hard: 64000
+    ports:
+      - '127.0.0.1:${HDX_CI_MONGO_PORT:-39999}:29999'
+    networks:
+      - internal
+networks:
+  internal:
+
+volumes:
+  otel_gateway_queues:

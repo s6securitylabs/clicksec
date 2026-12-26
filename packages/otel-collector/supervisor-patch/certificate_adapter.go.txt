@@ -1,0 +1,67 @@
+// Copyright S6 Studios
+// SPDX-License-Identifier: AGPL-3.0-only
+package supervisor
+
+import (
+	"github.com/open-telemetry/opamp-go/protobufs"
+	"net/url"
+	"os"
+	"time"
+)
+
+func (s *Supervisor) clicksecRequestCertificate() {
+	if !s.config.ClicksecCertificates {
+		return
+	}
+	s.clicksecConnectionMu.Lock()
+	defer s.clicksecConnectionMu.Unlock()
+	if s.opampClient == nil {
+		return
+	}
+	endpoint, err := url.Parse(s.config.Server.Endpoint)
+	if err != nil || (endpoint.Scheme != "https" && endpoint.Scheme != "wss") || s.config.Server.TLS.InsecureSkipVerify {
+		s.telemetrySettings.Logger.Error("ClickSec CSR requires verified HTTPS or WSS")
+		return
+	}
+	leaf, _ := clicksecValidateClientCertificate(string(s.config.Server.TLS.CertPem), string(s.config.Server.TLS.KeyPem))
+	control := s.clicksecRootRequested.Load()
+	force := s.clicksecRootNeedsCSR(control, clicksecRootLeafDigest(string(s.config.Server.TLS.CertPem), string(s.config.Server.TLS.KeyPem)))
+	if !force && !clicksecCertificateDue(leaf, time.Now()) {
+		return
+	}
+	file := s.clicksecRootCSRPath(control)
+	request, err := clicksecPendingCSRIssuer(file, s.clicksecInstance(), control)
+	if err == nil && len(s.config.Server.TLS.CertPem) > 0 && request.Key == string(s.config.Server.TLS.KeyPem) {
+		// Only an accepted key may be retired; crash recovery keeps unmatched pending keys.
+		err = os.Remove(file)
+		if err == nil {
+			request, err = clicksecPendingCSRIssuer(file, s.clicksecInstance(), control)
+		}
+	}
+	if err != nil {
+		s.telemetrySettings.Logger.Error("ClickSec CSR private persistence failed")
+		return
+	}
+	err = s.opampClient.RequestConnectionSettings(&protobufs.ConnectionSettingsRequest{Opamp: &protobufs.OpAMPConnectionSettingsRequest{CertificateRequest: &protobufs.CertificateRequest{Csr: []byte(request.CSR)}}})
+	if err != nil {
+		s.telemetrySettings.Logger.Error("ClickSec CSR request failed")
+	}
+}
+
+func (s *Supervisor) clicksecCertificateLoop() {
+	if !s.config.ClicksecCertificates {
+		return
+	}
+	ticker := time.NewTicker(30 * time.Second)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-s.doneChan:
+			return
+		case <-s.runCtx.Done():
+			return
+		case <-ticker.C:
+			s.clicksecRequestCertificate()
+		}
+	}
+}

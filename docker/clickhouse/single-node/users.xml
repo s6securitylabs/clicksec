@@ -1,0 +1,30 @@
+<?xml version="1.0"?>
+<clickhouse>
+    <profiles>
+        <default>
+            <max_memory_usage>10000000000</max_memory_usage>
+            <log_queries>1</log_queries>
+            <allow_experimental_time_series_table>1</allow_experimental_time_series_table>
+        </default>
+        <core_health>
+            <readonly>1</readonly>
+            <max_execution_time>5</max_execution_time>
+        </core_health>
+    </profiles>
+    <users>
+        <default>
+            <password></password>
+            <networks><ip>127.0.0.1</ip><ip>::1</ip></networks>
+            <profile>core_health</profile>
+            <quota>default</quota>
+        </default>
+        <clicksec_bootstrap>
+            <password_sha256_hex from_env="CLICKSEC_CORE_BOOTSTRAP_PASSWORD_SHA256"/>
+            <networks><ip>::/0</ip></networks>
+            <profile>default</profile>
+            <quota>default</quota>
+            <access_management>1</access_management>
+        </clicksec_bootstrap>
+    </users>
+    <quotas><default><interval><duration>3600</duration><queries>0</queries></interval></default></quotas>
+</clickhouse>

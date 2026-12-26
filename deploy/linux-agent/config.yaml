@@ -1,0 +1,77 @@
+extensions:
+  file_storage:
+    directory: /var/lib/otelcol
+    create_directory: true
+
+receivers:
+  file_log/linux:
+    include:
+      - /hostfs/var/log/*.log
+      - /hostfs/var/log/messages
+      - /hostfs/var/log/syslog
+      - /hostfs/var/log/auth.log
+      - /hostfs/var/log/secure
+      - /hostfs/var/log/audit/audit.log
+    exclude:
+      - /hostfs/var/log/**/*.gz
+    include_file_name: true
+    include_file_path: true
+    start_at: end
+    storage: file_storage
+
+  host_metrics/linux:
+    collection_interval: 30s
+    root_path: /hostfs
+    scrapers:
+      cpu:
+      disk:
+      filesystem:
+      load:
+      memory:
+      network:
+      paging:
+      processes:
+
+processors:
+  batch:
+    send_batch_size: 2048
+    timeout: 5s
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 384
+  resource_detection/linux:
+    detectors: [env, system]
+    override: false
+    timeout: 2s
+    system:
+      hostname_sources: [os]
+
+exporters:
+  otlp_http/clicksec:
+    endpoint: ${env:CLICKSEC_OTLP_ENDPOINT}
+    headers:
+      authorization: ${env:CLICKSEC_INGESTION_TOKEN}
+    retry_on_failure:
+      enabled: true
+      initial_interval: 5s
+      max_elapsed_time: 0s
+      max_interval: 30s
+    sending_queue:
+      enabled: true
+      queue_size: 10000
+      storage: file_storage
+
+service:
+  extensions: [file_storage]
+  pipelines:
+    logs/linux:
+      receivers: [file_log/linux]
+      processors: [memory_limiter, resource_detection/linux, batch]
+      exporters: [otlp_http/clicksec]
+    metrics/linux:
+      receivers: [host_metrics/linux]
+      processors: [memory_limiter, resource_detection/linux, batch]
+      exporters: [otlp_http/clicksec]
+  telemetry:
+    logs:
+      level: info

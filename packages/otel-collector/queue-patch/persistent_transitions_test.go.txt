@@ -1,0 +1,237 @@
+// Copyright The OpenTelemetry Authors
+// SPDX-License-Identifier: Apache-2.0
+// Modified by S6 Studios for ClickSec.
+
+package queue
+
+import (
+	"context"
+	"fmt"
+	"maps"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/require"
+	"google.golang.org/protobuf/proto"
+
+	"go.opentelemetry.io/collector/component"
+	"go.opentelemetry.io/collector/exporter/exporterhelper/internal/hosttest"
+	"go.opentelemetry.io/collector/exporter/exporterhelper/internal/request"
+	"go.opentelemetry.io/collector/extension/xextension/storage"
+)
+
+func transitionTestStart(t *testing.T, db *restoreTestStore, sizer request.SizerType, capacity int64, block bool) (*persistentQueue[intRequest], *fakeReferenceCounter) {
+	t.Helper()
+	set := newSettingsWithStorage(sizer, capacity)
+	set.BlockOnOverflow = block
+	pq := newPersistentQueue[intRequest](set).(*persistentQueue[intRequest])
+	storageClient := &restoreTestClient{db: db}
+	require.NoError(t, pq.Start(context.Background(), hosttest.NewHost(map[component.ID]component.Component{{}: &restoreTestExtension{client: storageClient}})))
+	return pq, set.ReferenceCounter.(*fakeReferenceCounter)
+}
+
+func TestClicksecPersistentOfferFailureDoesNotReserveCapacity(t *testing.T) {
+	for _, sizer := range []request.SizerType{request.SizerTypeRequests, request.SizerTypeItems, request.SizerTypeBytes} {
+		for failAt := 0; failAt < 2; failAt++ {
+			t.Run(fmt.Sprintf("sizer=%v/operation=%d", sizer, failAt), func(t *testing.T) {
+				db := &restoreTestStore{data: map[string][]byte{}, failAt: -1}
+				pq, _ := transitionTestStart(t, db, sizer, 100, false)
+				before := maps.Clone(db.data)
+				db.failAt = failAt
+				require.ErrorIs(t, pq.Offer(context.Background(), intRequest(11)), errRestoreTransaction)
+				require.Equal(t, before, db.data)
+				require.Zero(t, pq.Size())
+				require.Zero(t, pq.metadata.WriteIndex)
+				require.Zero(t, pq.metadata.ItemsSize)
+				require.Zero(t, pq.metadata.BytesSize)
+				db.failAt = -1
+				require.NoError(t, pq.Offer(context.Background(), intRequest(11)))
+				require.Equal(t, []byte("11"), db.data["0"], "rejected offer must create no index hole")
+				require.NoError(t, pq.Shutdown(context.Background()))
+			})
+		}
+	}
+}
+
+func TestClicksecPersistentDispatchFailureRetainsAndRetries(t *testing.T) {
+	for _, sizer := range []request.SizerType{request.SizerTypeRequests, request.SizerTypeItems, request.SizerTypeBytes} {
+		t.Run(fmt.Sprintf("sizer=%v", sizer), func(t *testing.T) {
+			db := &restoreTestStore{data: map[string][]byte{}, failAt: -1}
+			pq, refs := transitionTestStart(t, db, sizer, 100, false)
+			require.NoError(t, pq.Offer(context.Background(), intRequest(11)))
+			before := maps.Clone(db.data)
+			sizeBefore := pq.Size()
+			db.failAt = 0
+			pq.mu.Lock()
+			_, _, _, _, err := pq.getNextItem(context.Background())
+			pq.mu.Unlock()
+			require.ErrorIs(t, err, errRestoreTransaction)
+			require.Equal(t, before, db.data)
+			require.Equal(t, sizeBefore, pq.Size())
+			require.Zero(t, pq.metadata.ReadIndex)
+			require.Empty(t, pq.metadata.CurrentlyDispatchedItems)
+			require.Equal(t, int64(1), pq.refClient)
+			require.Zero(t, refs.ref)
+			// The first retry still fails; the next succeeds. Count and inspect every
+			// failed attempt to prove no split delete or uncommitted metadata publish.
+			attempts := 0
+			db.beforeWrite = func(_ []*storage.Operation) {
+				attempts++
+				if attempts == 1 {
+					require.Equal(t, before, db.data)
+					require.Zero(t, pq.metadata.ReadIndex)
+				} else {
+					db.failAt = -1
+				}
+			}
+			began := time.Now()
+			_, got, done, ok := pq.Read(context.Background())
+			require.True(t, ok)
+			require.Equal(t, intRequest(11), got)
+			require.Equal(t, 2, attempts)
+			require.GreaterOrEqual(t, time.Since(began), 80*time.Millisecond, "dispatch retry must not busy-spin")
+			require.Equal(t, sizeBefore, pq.Size())
+			require.Equal(t, []uint64{0}, pq.metadata.CurrentlyDispatchedItems)
+			require.Equal(t, int64(2), pq.refClient)
+			db.beforeWrite = nil
+			done.OnDone(nil)
+			require.Zero(t, pq.Size())
+			require.NoError(t, pq.Shutdown(context.Background()))
+		})
+	}
+}
+
+func TestClicksecPersistentDispatchReadFailureThenRestart(t *testing.T) {
+	for _, sizer := range []request.SizerType{request.SizerTypeRequests, request.SizerTypeItems, request.SizerTypeBytes} {
+		t.Run(fmt.Sprintf("sizer=%v", sizer), func(t *testing.T) {
+			db := &restoreTestStore{data: map[string][]byte{}, failAt: -1}
+			pq, refs := transitionTestStart(t, db, sizer, 100, false)
+			require.NoError(t, pq.Offer(context.Background(), intRequest(11)))
+			before := maps.Clone(db.data)
+			db.readErr = errRestoreTransaction
+			ctx, cancel := context.WithTimeout(context.Background(), 140*time.Millisecond)
+			defer cancel()
+			readsBefore := db.readBatches
+			_, _, _, ok := pq.Read(ctx)
+			require.False(t, ok)
+			require.LessOrEqual(t, db.readBatches-readsBefore, 3, "bounded retry rate")
+			require.Equal(t, before, db.data)
+			require.Zero(t, pq.metadata.ReadIndex)
+			require.Empty(t, pq.metadata.CurrentlyDispatchedItems)
+			require.Zero(t, refs.ref)
+			require.NoError(t, pq.Shutdown(context.Background()))
+			db.readErr = nil
+			recovered, _ := transitionTestStart(t, db, sizer, 100, false)
+			_, got, done, ok := recovered.Read(context.Background())
+			require.True(t, ok)
+			require.Equal(t, intRequest(11), got)
+			done.OnDone(nil)
+			require.Zero(t, recovered.Size())
+			require.NoError(t, recovered.Shutdown(context.Background()))
+		})
+	}
+}
+
+func TestClicksecPersistentDispatchRetryWakesOnShutdown(t *testing.T) {
+	db := &restoreTestStore{data: map[string][]byte{}, failAt: -1}
+	pq, _ := transitionTestStart(t, db, request.SizerTypeRequests, 100, false)
+	require.NoError(t, pq.Offer(context.Background(), intRequest(11)))
+	db.readErr = errRestoreTransaction
+	finished := make(chan bool, 1)
+	go func() { _, _, _, ok := pq.Read(context.Background()); finished <- ok }()
+	require.Eventually(t, func() bool { pq.mu.Lock(); defer pq.mu.Unlock(); return pq.retryDispatch.waiting == 1 }, time.Second, time.Millisecond)
+	require.NoError(t, pq.Shutdown(context.Background()))
+	select {
+	case ok := <-finished:
+		require.False(t, ok)
+	case <-time.After(time.Second):
+		t.Fatal("dispatch retry did not wake on shutdown")
+	}
+	require.Equal(t, []byte("11"), db.data["0"])
+	require.Zero(t, pq.metadata.ReadIndex)
+}
+
+func TestClicksecPersistentCompletionFailureRetainsReservation(t *testing.T) {
+	for _, sizer := range []request.SizerType{request.SizerTypeRequests, request.SizerTypeItems, request.SizerTypeBytes} {
+		for failAt := 0; failAt < 2; failAt++ {
+			t.Run(fmt.Sprintf("sizer=%v/operation=%d", sizer, failAt), func(t *testing.T) {
+				// Each capacity exactly fits intRequest(11) in its original units.
+				capacity := map[request.SizerType]int64{request.SizerTypeRequests: 1, request.SizerTypeItems: 11, request.SizerTypeBytes: 2}[sizer]
+				db := &restoreTestStore{data: map[string][]byte{}, failAt: -1}
+				pq, _ := transitionTestStart(t, db, sizer, capacity, false)
+				require.NoError(t, pq.Offer(context.Background(), intRequest(11)))
+				_, got, done, ok := pq.Read(context.Background())
+				require.True(t, ok)
+				before := maps.Clone(db.data)
+				db.failAt = failAt
+				done.OnDone(nil)
+				require.Equal(t, before, db.data)
+				require.Equal(t, capacity, pq.Size(), "failed durable deletion must not release reservation")
+				require.Equal(t, []uint64{0}, pq.metadata.CurrentlyDispatchedItems)
+				require.Equal(t, int64(1), pq.refClient, "actual consumer ref must be released")
+				require.ErrorIs(t, pq.Offer(context.Background(), intRequest(11)), ErrQueueIsFull)
+				require.Equal(t, before, db.data)
+				require.NoError(t, pq.Shutdown(context.Background()))
+				// Retry through restart: failed completion is an at-least-once replay
+				// obligation even if the earlier network send had already succeeded.
+				db.failAt = -1
+				recovered, _ := transitionTestStart(t, db, sizer, capacity, false)
+				require.Equal(t, capacity, recovered.Size())
+				_, replayed, replayDone, ok := recovered.Read(context.Background())
+				require.True(t, ok)
+				require.Equal(t, got, replayed)
+				replayDone.OnDone(nil)
+				require.Zero(t, recovered.Size())
+				require.NoError(t, recovered.Offer(context.Background(), intRequest(11)))
+				require.NoError(t, recovered.Shutdown(context.Background()))
+			})
+		}
+	}
+}
+
+func TestClicksecPersistentReadMissingOrCorruptRetainsObligation(t *testing.T) {
+	for _, fault := range []string{"missing", "corrupt"} {
+		t.Run(fault, func(t *testing.T) {
+			db := &restoreTestStore{data: map[string][]byte{}, failAt: -1}
+			pq, _ := transitionTestStart(t, db, request.SizerTypeRequests, 1, false)
+			require.NoError(t, pq.Offer(context.Background(), intRequest(11)))
+			if fault == "missing" {
+				delete(db.data, "0")
+			} else {
+				db.data["0"] = []byte("invalid")
+			}
+			before := maps.Clone(db.data)
+			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Millisecond)
+			defer cancel()
+			_, _, _, ok := pq.Read(ctx)
+			require.False(t, ok)
+			require.Equal(t, before, db.data)
+			require.Equal(t, int64(1), pq.Size())
+			require.Zero(t, pq.metadata.ReadIndex)
+			require.NoError(t, pq.Shutdown(context.Background()))
+		})
+	}
+}
+
+func TestClicksecPersistentByteRestorationRollbackPreservesOldCounter(t *testing.T) {
+	for failAt := 0; failAt < 3; failAt++ {
+		t.Run(fmt.Sprintf("operation=%d", failAt), func(t *testing.T) {
+			db := restoreTestSeed(t, false)
+			metadata := restoreTestMetadata(t, db)
+			metadata.ReadIndex = 1
+			metadata.CurrentlyDispatchedItems = []uint64{0}
+			metadata.BytesSize = 1
+			var err error
+			db.data[metadataKey], err = proto.Marshal(metadata)
+			require.NoError(t, err)
+			db.failAt = failAt
+			before := maps.Clone(db.data)
+			pq, encoding, _, err := restoreTestStart(t, db, request.SizerTypeBytes)
+			require.ErrorIs(t, err, errRestoreTransaction)
+			require.Equal(t, before, db.data)
+			require.Equal(t, int64(1), pq.metadata.BytesSize)
+			require.Equal(t, []uint64{0}, pq.metadata.CurrentlyDispatchedItems)
+			require.Zero(t, encoding.references)
+		})
+	}
+}

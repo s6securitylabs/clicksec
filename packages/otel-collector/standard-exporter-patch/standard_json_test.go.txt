@@ -1,0 +1,252 @@
+// Copyright The OpenTelemetry Authors
+// SPDX-License-Identifier: Apache-2.0
+// Modified by S6 Studios for ClickSec.
+
+package clickhouseexporter
+
+import (
+	"context"
+	"errors"
+	"math"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+	"go.opentelemetry.io/collector/component"
+	"go.opentelemetry.io/collector/config/configoptional"
+	"go.opentelemetry.io/collector/config/configstorage"
+	"go.opentelemetry.io/collector/consumer"
+	"go.opentelemetry.io/collector/consumer/consumererror"
+	"go.opentelemetry.io/collector/exporter/exporterhelper"
+	"go.opentelemetry.io/collector/exporter/exportertest"
+	"go.opentelemetry.io/collector/pdata/pcommon"
+	"go.opentelemetry.io/collector/pdata/plog"
+	"go.opentelemetry.io/collector/pdata/ptrace"
+
+	"github.com/open-telemetry/opentelemetry-collector-contrib/exporter/clickhouseexporter/internal/metadata"
+)
+
+// Consume represents the admission seam: any delegation can Offer to a queue.
+// Poison must not reach it, even when earlier records in the request are valid.
+type standardAdmissionProbe struct {
+	admissions, starts, shutdowns int
+	ctx context.Context
+	logs plog.Logs
+	traces ptrace.Traces
+	result error
+}
+
+func (p *standardAdmissionProbe) Start(context.Context, component.Host) error { p.starts++; return p.result }
+func (p *standardAdmissionProbe) Shutdown(context.Context) error { p.shutdowns++; return p.result }
+func (*standardAdmissionProbe) Capabilities() consumer.Capabilities { return consumer.Capabilities{MutatesData: true} }
+func (p *standardAdmissionProbe) ConsumeLogs(ctx context.Context, ld plog.Logs) error {
+	p.admissions++; p.ctx = ctx; p.logs = ld; return p.result
+}
+func (p *standardAdmissionProbe) ConsumeTraces(ctx context.Context, td ptrace.Traces) error {
+	p.admissions++; p.ctx = ctx; p.traces = td; return p.result
+}
+
+func standardTestConfig(jsonMode bool, storage string) *Config {
+	cfg := createDefaultConfig().(*Config)
+	cfg.Endpoint = "tcp://localhost:9000"
+	cfg.JSON = jsonMode
+	if storage != "" {
+		cfg.QueueSettings.Get().StorageID = configoptional.Some(configstorage.ID(component.MustNewIDWithName("file_storage", storage)))
+	}
+	return cfg
+}
+
+func standardTestLogs() plog.Logs {
+	ld := plog.NewLogs()
+	for i := 0; i < 2; i++ {
+		r := ld.ResourceLogs().AppendEmpty()
+		r.Resource().Attributes().PutStr("resource", "unchanged")
+		for j := 0; j < 2; j++ {
+			s := r.ScopeLogs().AppendEmpty()
+			s.Scope().Attributes().PutStr("scope", "unchanged")
+			for k := 0; k < 2; k++ {
+				l := s.LogRecords().AppendEmpty()
+				l.Attributes().PutDouble("finite", 1.25)
+				l.Body().SetStr("unchanged body")
+			}
+		}
+	}
+	return ld
+}
+
+func standardLogAttrs(ld plog.Logs, location string) pcommon.Map {
+	r := ld.ResourceLogs().At(1)
+	s := r.ScopeLogs().At(1)
+	switch location {
+	case "resource": return r.Resource().Attributes()
+	case "scope": return s.Scope().Attributes()
+	default: return s.LogRecords().At(1).Attributes()
+	}
+}
+
+func standardTestTraces() ptrace.Traces {
+	td := ptrace.NewTraces()
+	for i := 0; i < 2; i++ {
+		r := td.ResourceSpans().AppendEmpty()
+		r.Resource().Attributes().PutStr("resource", "unchanged")
+		for j := 0; j < 2; j++ {
+			s := r.ScopeSpans().AppendEmpty()
+			for k := 0; k < 2; k++ {
+				span := s.Spans().AppendEmpty()
+				span.Attributes().PutDouble("finite", 1.25)
+				for n := 0; n < 2; n++ {
+					span.Events().AppendEmpty().Attributes().PutStr("event", "unchanged")
+					span.Links().AppendEmpty().Attributes().PutStr("link", "unchanged")
+				}
+			}
+		}
+	}
+	return td
+}
+
+func standardTraceAttrs(td ptrace.Traces, location string) pcommon.Map {
+	r := td.ResourceSpans().At(1)
+	span := r.ScopeSpans().At(1).Spans().At(1)
+	switch location {
+	case "resource": return r.Resource().Attributes()
+	case "span": return span.Attributes()
+	case "event": return span.Events().At(1).Attributes()
+	default: return span.Links().At(1).Attributes()
+	}
+}
+
+func standardPoison(t *testing.T, attrs pcommon.Map, shape string, value float64) {
+	t.Helper()
+	var raw any = value
+	switch shape {
+	case "map": raw = map[string]any{"private.nested.key": value}
+	case "slice": raw = []any{"private.value", map[string]any{"private.nested.key": []any{value}}}
+	}
+	require.NoError(t, attrs.FromRaw(map[string]any{"private.key": raw, "private.label": "private.value"}))
+}
+
+func standardRequireRefusal(t *testing.T, err error, probe *standardAdmissionProbe) {
+	t.Helper()
+	require.Error(t, err)
+	require.True(t, consumererror.IsPermanent(err))
+	require.Equal(t, "Permanent error: "+standardJSONRefusal, err.Error())
+	require.NotContains(t, err.Error(), "private")
+	require.NotContains(t, err.Error(), "NaN")
+	require.NotContains(t, err.Error(), "Inf")
+	require.Zero(t, probe.admissions, "no Consume/queue Offer before full validation")
+}
+
+func TestStandardJSONPoisonBeforeAdmission(t *testing.T) {
+	values := map[string]float64{"NaN": math.NaN(), "+Inf": math.Inf(1), "-Inf": math.Inf(-1)}
+	for name, value := range values {
+		for _, shape := range []string{"scalar", "map", "slice"} {
+			for _, location := range []string{"resource", "scope", "log"} {
+				t.Run("logs/"+location+"/"+shape+"/"+name, func(t *testing.T) {
+					ld := standardTestLogs()
+					standardPoison(t, standardLogAttrs(ld, location), shape, value)
+					before, err := (&plog.ProtoMarshaler{}).MarshalLogs(ld)
+					require.NoError(t, err)
+					probe := &standardAdmissionProbe{}
+					e := wrapStandardJSONLogs(standardTestConfig(true, "standard"), probe)
+					standardRequireRefusal(t, e.ConsumeLogs(t.Context(), ld), probe)
+					after, err := (&plog.ProtoMarshaler{}).MarshalLogs(ld)
+					require.NoError(t, err)
+					require.Equal(t, before, after, "rejection must not mutate or normalize pdata")
+				})
+			}
+			for _, location := range []string{"resource", "span", "event", "link"} {
+				t.Run("traces/"+location+"/"+shape+"/"+name, func(t *testing.T) {
+					td := standardTestTraces()
+					standardPoison(t, standardTraceAttrs(td, location), shape, value)
+					before, err := (&ptrace.ProtoMarshaler{}).MarshalTraces(td)
+					require.NoError(t, err)
+					probe := &standardAdmissionProbe{}
+					e := wrapStandardJSONTraces(standardTestConfig(true, "standard"), probe)
+					standardRequireRefusal(t, e.ConsumeTraces(t.Context(), td), probe)
+					after, err := (&ptrace.ProtoMarshaler{}).MarshalTraces(td)
+					require.NoError(t, err)
+					require.Equal(t, before, after)
+				})
+			}
+		}
+	}
+}
+
+func TestStandardJSONHealthyUnchangedAndLifecycle(t *testing.T) {
+	cfg := standardTestConfig(true, "standard")
+	result := errors.New("unchanged inner result")
+	ctx := context.WithValue(t.Context(), struct{}{}, "unchanged context")
+	probe := &standardAdmissionProbe{result: result}
+	logs := wrapStandardJSONLogs(cfg, probe)
+	traces := wrapStandardJSONTraces(cfg, probe)
+	ld, td := standardTestLogs(), standardTestTraces()
+	// Neither log body nor trace scope attributes are JSON columns.
+	ld.ResourceLogs().At(1).ScopeLogs().At(1).LogRecords().At(1).Body().SetDouble(math.NaN())
+	td.ResourceSpans().At(1).ScopeSpans().At(1).Scope().Attributes().PutDouble("ignored", math.Inf(1))
+	beforeLogs, err := (&plog.ProtoMarshaler{}).MarshalLogs(ld)
+	require.NoError(t, err)
+	beforeTraces, err := (&ptrace.ProtoMarshaler{}).MarshalTraces(td)
+	require.NoError(t, err)
+	require.ErrorIs(t, logs.ConsumeLogs(ctx, ld), result)
+	require.Equal(t, 1, probe.admissions)
+	require.Equal(t, ld, probe.logs, "delegate original pdata, not a copy")
+	require.Equal(t, ctx, probe.ctx)
+	require.ErrorIs(t, traces.ConsumeTraces(ctx, td), result)
+	require.Equal(t, 2, probe.admissions)
+	require.Equal(t, td, probe.traces)
+	require.Equal(t, ctx, probe.ctx)
+	afterLogs, err := (&plog.ProtoMarshaler{}).MarshalLogs(ld)
+	require.NoError(t, err)
+	afterTraces, err := (&ptrace.ProtoMarshaler{}).MarshalTraces(td)
+	require.NoError(t, err)
+	require.Equal(t, beforeLogs, afterLogs)
+	require.Equal(t, beforeTraces, afterTraces)
+	for _, e := range []component.Component{logs, traces} {
+		require.ErrorIs(t, e.Start(ctx, nil), result)
+		require.ErrorIs(t, e.Shutdown(ctx), result)
+	}
+	require.Equal(t, 2, probe.starts)
+	require.Equal(t, 2, probe.shutdowns)
+	require.Equal(t, probe.Capabilities(), logs.Capabilities())
+	require.Equal(t, probe.Capabilities(), traces.Capabilities())
+}
+
+func TestStandardJSONBypassIdentity(t *testing.T) {
+	for _, storage := range []string{"standard", "managed", "native", "lake", "standard-other", ""} {
+		for _, jsonMode := range []bool{false, true} {
+			cfg := standardTestConfig(jsonMode, storage)
+			if jsonMode && storage == "standard" { continue }
+			probe := &standardAdmissionProbe{}
+			require.Same(t, probe, wrapStandardJSONLogs(cfg, probe))
+			require.Same(t, probe, wrapStandardJSONTraces(cfg, probe))
+		}
+	}
+	cfg := standardTestConfig(true, "standard")
+	cfg.QueueSettings = configoptional.None[exporterhelper.QueueBatchConfig]()
+	probe := &standardAdmissionProbe{}
+	require.Same(t, probe, wrapStandardJSONLogs(cfg, probe))
+	require.Same(t, probe, wrapStandardJSONTraces(cfg, probe))
+}
+
+func TestStandardJSONFinalFactoryRegistration(t *testing.T) {
+	cfg := standardTestConfig(true, "standard")
+	factory := NewFactory()
+	settings := exportertest.NewNopSettings(metadata.Type)
+	logs, err := factory.CreateLogs(t.Context(), settings, cfg)
+	require.NoError(t, err)
+	traces, err := factory.CreateTraces(t.Context(), settings, cfg)
+	require.NoError(t, err)
+	require.IsType(t, &standardJSONLogs{}, logs)
+	require.IsType(t, &standardJSONTraces{}, traces)
+	// No Start/DB/storage is needed for refusal: this runs outside even an
+	// unstarted real exporterhelper queue, before it can admit the request.
+	ld, td := standardTestLogs(), standardTestTraces()
+	standardPoison(t, standardLogAttrs(ld, "log"), "scalar", math.NaN())
+	standardPoison(t, standardTraceAttrs(td, "span"), "scalar", math.Inf(1))
+	require.EqualError(t, logs.ConsumeLogs(t.Context(), ld), "Permanent error: "+standardJSONRefusal)
+	require.EqualError(t, traces.ConsumeTraces(t.Context(), td), "Permanent error: "+standardJSONRefusal)
+	require.NoError(t, logs.Shutdown(t.Context()))
+	require.NoError(t, traces.Shutdown(t.Context()))
+	metrics, err := factory.CreateMetrics(t.Context(), settings, cfg)
+	require.NoError(t, err)
+	require.NoError(t, metrics.Shutdown(t.Context()))
+}

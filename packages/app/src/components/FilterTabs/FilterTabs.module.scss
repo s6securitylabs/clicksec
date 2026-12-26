@@ -1,0 +1,55 @@
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 8px;
+  color: var(--color-text-muted);
+  font-size: var(--mantine-font-size-sm);
+  font-weight: 500;
+
+  &:hover {
+    background: var(--color-bg-hover);
+    color: var(--color-text);
+  }
+
+  &[aria-pressed='true'] {
+    background: var(--color-bg-muted);
+    box-shadow: inset 0 0 0 1px var(--color-border);
+    color: var(--color-text);
+  }
+}
+
+.count {
+  color: var(--color-text);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.danger {
+  color: var(--color-text-danger);
+}
+
+.unknown {
+  color: var(--color-text-unknown);
+}
+
+/* On a phone the choices fill two rows, so that none is out of sight. */
+@media (width <= 700px) {
+  .tabs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .tab {
+    height: 44px;
+  }
+}

@@ -1,0 +1,129 @@
+// Copyright The OpenTelemetry Authors
+// SPDX-License-Identifier: Apache-2.0
+// Modified by S6 Studios for ClickSec.
+
+package clickhouseexporter
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+
+	"go.opentelemetry.io/collector/component"
+	"go.opentelemetry.io/collector/consumer/consumererror"
+	"go.opentelemetry.io/collector/exporter"
+	"go.opentelemetry.io/collector/pdata/pcommon"
+	"go.opentelemetry.io/collector/pdata/plog"
+	"go.opentelemetry.io/collector/pdata/ptrace"
+)
+
+const standardJSONRefusal = "standard ClickHouse JSON attributes are not serializable"
+
+func standardJSONQueue(cfg *Config) bool {
+	if !cfg.JSON || !cfg.QueueSettings.HasValue() || !cfg.QueueSettings.Get().StorageID.HasValue() {
+		return false
+	}
+	return cfg.QueueSettings.Get().StorageID.Get().ComponentID().String() == "file_storage/standard"
+}
+
+func createStandardJSONLogsExporter(ctx context.Context, set exporter.Settings, cfg component.Config) (exporter.Logs, error) {
+	inner, err := createLogsExporter(ctx, set, cfg)
+	if err != nil {
+		return inner, err
+	}
+	return wrapStandardJSONLogs(cfg.(*Config), inner), nil
+}
+
+func createStandardJSONTracesExporter(ctx context.Context, set exporter.Settings, cfg component.Config) (exporter.Traces, error) {
+	inner, err := createTracesExporter(ctx, set, cfg)
+	if err != nil {
+		return inner, err
+	}
+	return wrapStandardJSONTraces(cfg.(*Config), inner), nil
+}
+
+func wrapStandardJSONLogs(cfg *Config, inner exporter.Logs) exporter.Logs {
+	if !standardJSONQueue(cfg) {
+		return inner
+	}
+	return &standardJSONLogs{Logs: inner}
+}
+
+func wrapStandardJSONTraces(cfg *Config, inner exporter.Traces) exporter.Traces {
+	if !standardJSONQueue(cfg) {
+		return inner
+	}
+	return &standardJSONTraces{Traces: inner}
+}
+
+type standardJSONLogs struct{ exporter.Logs }
+type standardJSONTraces struct{ exporter.Traces }
+
+// Use the same serialization as the pinned JSON writers, without mutating or
+// normalizing pdata. Do not attach the marshal error (or any input) to refusal.
+func standardJSONAttributes(attrs pcommon.Map) error {
+	if _, err := json.Marshal(attrs.AsRaw()); err != nil {
+		return consumererror.NewPermanent(errors.New(standardJSONRefusal))
+	}
+	return nil
+}
+
+// Validation is outside exporterhelper: the entire request must pass before
+// inner Consume can Offer it to the durable queue and acknowledge admission.
+func (e *standardJSONLogs) ConsumeLogs(ctx context.Context, ld plog.Logs) error {
+	resources := ld.ResourceLogs()
+	for i := 0; i < resources.Len(); i++ {
+		resource := resources.At(i)
+		if err := standardJSONAttributes(resource.Resource().Attributes()); err != nil {
+			return err
+		}
+		scopes := resource.ScopeLogs()
+		for j := 0; j < scopes.Len(); j++ {
+			scope := scopes.At(j)
+			if err := standardJSONAttributes(scope.Scope().Attributes()); err != nil {
+				return err
+			}
+			records := scope.LogRecords()
+			for k := 0; k < records.Len(); k++ {
+				if err := standardJSONAttributes(records.At(k).Attributes()); err != nil {
+					return err
+				}
+			}
+		}
+	}
+	return e.Logs.ConsumeLogs(ctx, ld)
+}
+
+func (e *standardJSONTraces) ConsumeTraces(ctx context.Context, td ptrace.Traces) error {
+	resources := td.ResourceSpans()
+	for i := 0; i < resources.Len(); i++ {
+		resource := resources.At(i)
+		if err := standardJSONAttributes(resource.Resource().Attributes()); err != nil {
+			return err
+		}
+		scopes := resource.ScopeSpans()
+		for j := 0; j < scopes.Len(); j++ {
+			// Scope attributes are not serialized by the pinned trace JSON writer.
+			spans := scopes.At(j).Spans()
+			for k := 0; k < spans.Len(); k++ {
+				span := spans.At(k)
+				if err := standardJSONAttributes(span.Attributes()); err != nil {
+					return err
+				}
+				events := span.Events()
+				for n := 0; n < events.Len(); n++ {
+					if err := standardJSONAttributes(events.At(n).Attributes()); err != nil {
+						return err
+					}
+				}
+				links := span.Links()
+				for n := 0; n < links.Len(); n++ {
+					if err := standardJSONAttributes(links.At(n).Attributes()); err != nil {
+						return err
+					}
+				}
+			}
+		}
+	}
+	return e.Traces.ConsumeTraces(ctx, td)
+}

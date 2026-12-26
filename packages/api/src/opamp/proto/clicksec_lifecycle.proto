@@ -1,0 +1,134 @@
+syntax = "proto3";
+
+package clicksec.lifecycle.v1;
+
+// Payload carried by the standard OpAMP CustomMessage envelope.
+message SwitchInstruction {
+  string command_id = 1;
+  string team_id = 2;
+  string pipeline_id = 3;
+  string operation_id = 4;
+  string gateway_id = 5;
+  string incarnation = 6;
+  uint64 fence_epoch = 7;
+  uint64 prior_revision = 8;
+}
+
+message SwitchReceipt {
+  uint32 version = 1;
+  string command_id = 2;
+  string team_id = 3;
+  string pipeline_id = 4;
+  string operation_id = 5;
+  string gateway_id = 6;
+  string incarnation = 7;
+  uint64 fence_epoch = 8;
+  uint64 prior_revision = 9;
+  uint64 last_old_sequence = 10;
+  string durable_at = 11;
+  // SHA-256 of the sorted, NUL-separated old event IDs through the cutoff.
+  string identity_hash = 12;
+}
+
+// Sent only after the candidate revision has started, every saved item has
+// reached each configured destination's durable terminal/retry boundary, and
+// that completion is durable in gateway storage.
+message DeliveryReceipt {
+  uint32 version = 1;
+  string command_id = 2;
+  string team_id = 3;
+  string pipeline_id = 4;
+  string operation_id = 5;
+  string gateway_id = 6;
+  string incarnation = 7;
+  uint64 revision = 8;
+  uint64 terminal_through_sequence = 9;
+  repeated string sinks = 10;
+  string durable_at = 11;
+}
+
+// An authenticated operator's exact, durable release of one failed destination.
+message RedriveInstruction {
+  string command_id = 1;
+  string team_id = 2;
+  string pipeline_id = 3;
+  string gateway_id = 4;
+  string incarnation = 5;
+  uint64 sequence = 6;
+  string event_id = 7;
+  string sink = 8;
+  uint32 expected_attempts = 9;
+  string actor_user_id = 10;
+  string reason = 11;
+}
+
+message RedriveReceipt {
+  string command_id = 1;
+  string team_id = 2;
+  string pipeline_id = 3;
+  string gateway_id = 4;
+  string incarnation = 5;
+  uint64 sequence = 6;
+  string event_id = 7;
+  string sink = 8;
+  uint32 expected_attempts = 9;
+  string actor_user_id = 10;
+  string reason = 11;
+  uint64 prior_retry_after_unix_nano = 12;
+  uint64 durable_at_unix_nano = 13;
+}
+
+// A precondition refusal makes an unchangeable operator command visible.
+// Transient storage failures are not represented by this message.
+message RedriveRefusal {
+  string command_id = 1;
+  string team_id = 2;
+  string pipeline_id = 3;
+  string gateway_id = 4;
+  string incarnation = 5;
+  uint64 sequence = 6;
+  string event_id = 7;
+  string sink = 8;
+  uint32 expected_attempts = 9;
+  string actor_user_id = 10;
+  string reason = 11;
+  string code = 12;
+  uint64 observed_at_unix_nano = 13;
+}
+
+message FailureInventoryRequest {
+  string request_id = 1;
+  string team_id = 2;
+  string pipeline_id = 3;
+  string gateway_id = 4;
+  string incarnation = 5;
+  uint64 after_sequence = 6;
+  string after_sink = 7;
+  uint32 limit = 8;
+}
+
+// Contains identity and schedule metadata only; never raw OTLP or log bodies.
+message FailureEntry {
+  uint64 sequence = 1;
+  string event_id = 2;
+  string sink = 3;
+  string reason = 4;
+  uint32 attempts = 5;
+  uint64 first_failed_unix_nano = 6;
+  uint64 last_failed_unix_nano = 7;
+  uint64 retry_after_unix_nano = 8;
+  string last_redrive_command_id = 9;
+  uint64 last_redrive_at_unix_nano = 10;
+  string last_redrive_actor_user_id = 11;
+}
+
+message FailureInventoryResponse {
+  string request_id = 1;
+  string team_id = 2;
+  string pipeline_id = 3;
+  string gateway_id = 4;
+  string incarnation = 5;
+  uint64 through_sequence = 6;
+  uint64 captured_at_unix_nano = 7;
+  repeated FailureEntry entries = 8;
+}

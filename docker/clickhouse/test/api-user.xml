@@ -1,0 +1,21 @@
+<!--
+  Test stacks only (docker-compose.ci.yml, packages/app/tests/e2e and the restore
+  rehearsal). A user with a password, which packages/api/.env.test signs in as.
+  No installation loads this file.
+-->
+<clickhouse>
+    <users>
+        <api>
+            <password>api</password>
+            <profile>default</profile>
+            <networks>
+                <ip>::/0</ip>
+            </networks>
+            <quota>default</quota>
+            <!-- The same rights as the user default of an installation. -->
+            <grants>
+                <query>GRANT SHOW, SELECT, INSERT, ALTER, CREATE DATABASE, CREATE TABLE, CREATE VIEW, CREATE TEMPORARY TABLE, DROP DATABASE, DROP TABLE, DROP VIEW, UNDROP TABLE, TRUNCATE, OPTIMIZE, KILL QUERY, dictGet, SYSTEM MERGES, SYSTEM FLUSH LOGS ON *.*</query>
+            </grants>
+        </api>
+    </users>
+</clickhouse>

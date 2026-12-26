@@ -1,0 +1,134 @@
+{
+  "schemaVersion": 1,
+  "recordedAt": "2026-09-03",
+  "support": { "os": "linux", "arch": "amd64" },
+  "components": [
+    {
+      "name": "Apache Kafka and Kafka Connect runtime",
+      "version": "4.3.1 / Eclipse Temurin 21.0.11+10",
+      "artifact": "docker.io/apache/kafka:4.3.1",
+      "imageRef": "apache/kafka:4.3.1",
+      "digest": "sha256:77e3df9054047a88b520d0cc46e16696d3b22022e1d580aeccd2632df6532837",
+      "license": "Apache-2.0 with image NOTICE and bundled dependency notices",
+      "owner": "ClickSec delivery",
+      "failureBoundary": "buffer acceptance and continuous lake delivery stop; hot-store delivery remains independent",
+      "updateTrigger": "Kafka security advisory, incompatible protocol, JDK advisory, or Iceberg Connect compatibility change",
+      "exitPath": "replace behind the Kafka protocol only after a new recorded admission"
+    },
+    {
+      "name": "Apache Iceberg Kafka Connect sink",
+      "version": "1.11.0",
+      "artifact": "official source tag apache-iceberg-1.11.0; connector distribution built from kafka-connect/kafka-connect-runtime",
+      "digest": "git:6976e020b894f6a6777704df2b8c4458cb291ae9",
+      "license": "Apache-2.0; built distribution LICENSE and NOTICE plus transitive JAR inventory required",
+      "owner": "ClickSec lake",
+      "failureBoundary": "continuous archive commits stop; buffered records remain bounded by the recoverable horizon",
+      "updateTrigger": "Iceberg release, connector correctness/security advisory, or Kafka/JDK incompatibility",
+      "exitPath": "block LAKE-01; Flink requires a named shortfall and the owner's approval"
+    },
+    {
+      "name": "Lakekeeper REST catalog",
+      "version": "0.13.1",
+      "artifact": "quay.io/lakekeeper/catalog:v0.13.1",
+      "imageRef": "quay.io/lakekeeper/catalog:v0.13.1",
+      "digest": "sha256:4749ee267a4524502f9786e3f7eb8d34c8fe2a7b316d232bab80ca47563d7c68",
+      "license": "Apache-2.0",
+      "owner": "ClickSec lake",
+      "failureBoundary": "new authoritative table and snapshot metadata commits stop",
+      "updateTrigger": "Lakekeeper release, security advisory, signing regression, or REST compatibility change",
+      "exitPath": "re-plan only to an admitted Apache Polaris contract"
+    },
+    {
+      "name": "PostgreSQL catalog metadata store",
+      "version": "17.11-alpine",
+      "artifact": "docker.io/library/postgres:17.11-alpine",
+      "imageRef": "postgres:17.11-alpine",
+      "digest": "sha256:5d61573b31c206ae538c85893edeb6e320e1a9ffd838c0f9dca927fb6f765fa4",
+      "license": "PostgreSQL License",
+      "owner": "ClickSec lake deployment",
+      "failureBoundary": "Lakekeeper migration and catalog metadata operations stop",
+      "updateTrigger": "PostgreSQL patch release or security advisory",
+      "exitPath": "replace with a maintained Lakekeeper-supported PostgreSQL 15+ image after admission"
+    },
+    {
+      "name": "RustFS single-node object store",
+      "version": "1.0.0-rc.1",
+      "artifact": "docker.io/rustfs/rustfs:1.0.0-rc.1",
+      "imageRef": "rustfs/rustfs:1.0.0-rc.1",
+      "digest": "sha256:f53d700fc16809070326f6ab3fb565d48e722364a7bd5a12e47d0a5abe079ce6",
+      "license": "Apache-2.0",
+      "owner": "ClickSec lake deployment",
+      "failureBoundary": "archive object writes and reads stop; no distributed availability claim exists",
+      "updateTrigger": "RustFS release, security advisory, signing/encryption regression, or single-node support change",
+      "exitPath": "admit another Apache-2.0 S3-compatible store; MinIO is excluded"
+    },
+    {
+      "name": "ClickHouse archive reader",
+      "version": "26.5-alpine",
+      "artifact": "docker.io/clickhouse/clickhouse-server:26.5-alpine",
+      "imageRef": "clickhouse/clickhouse-server:26.5-alpine",
+      "digest": "sha256:c6c0e2d58e20db9b933f0236a9c65b12e3b49bf27a8a4058193f2ea43224d26f",
+      "license": "Apache-2.0",
+      "owner": "ClickSec query",
+      "failureBoundary": "historical archive queries stop; ClickHouse must never become a lake writer",
+      "updateTrigger": "ClickHouse patch release, security advisory, or Iceberg/S3 reader behavior change",
+      "exitPath": "use only the separately proven direct-S3 reader path; both reader failures block LAKE-03"
+    },
+    {
+      "name": "MongoDB transaction substrate",
+      "version": "5.0.32-focal",
+      "artifact": "docker.io/library/mongo:5.0.32-focal",
+      "imageRef": "mongo:5.0.32-focal",
+      "digest": "sha256:3b6c281e1c0825d34b28e503b0bc97174132a283eeb79d402bd3893944cf9fd7",
+      "license": "SSPL-1.0 image; existing project dependency, not redistributed as ClickSec code",
+      "owner": "ClickSec control plane",
+      "failureBoundary": "atomic operation state/history/outbox transitions fail closed",
+      "updateTrigger": "existing project MongoDB pin or transaction compatibility changes",
+      "exitPath": "retain the existing transaction-required control-store contract"
+    },
+    {
+      "name": "ClickSec lifecycle gateway component APIs",
+      "version": "Collector Contrib 0.167.0 / Core 1.73.0",
+      "artifact": "github.com/open-telemetry/opentelemetry-collector-contrib@v0.167.0",
+      "digest": "git:12e6ffebc669eb1ff62351328dc39b0fd1816791",
+      "license": "Apache-2.0",
+      "owner": "ClickSec collector",
+      "failureBoundary": "atomic pause, neutral holding, durable switch receipts, and guarded mutation remain unavailable",
+      "updateTrigger": "Collector pin, storage API, supervisor custom-message, or OpAMP extension registry changes",
+      "exitPath": "retain stable 409; compiler-only fencing is prohibited"
+    },
+    {
+      "name": "Bounded Iceberg maintenance committer",
+      "version": "ClickSec v1 contract on Iceberg 1.11.0 / Java 21",
+      "artifact": "local Apache-2.0 one-shot module built against official Iceberg 1.11.0 APIs",
+      "digest": "sha256:2e09aaa3bdb8c297e9bc51182700aee9f620b12a49d3e2e104664e1cf8c64001",
+      "license": "Apache-2.0 plus the admitted Iceberg and Hadoop distribution notices",
+      "owner": "ClickSec lake maintenance",
+      "failureBoundary": "rewrite and expiry stop; continuous ingest remains solely owned by Connect",
+      "updateTrigger": "Iceberg API change, lost-response lookup failure, or fence/base-snapshot precondition regression",
+      "exitPath": "block LAKE-04; never grant continuous-consumer authority"
+    },
+    {
+      "name": "External replay destination oracle",
+      "version": "Kafka protocol on Apache Kafka 4.3.1",
+      "artifact": "docker.io/apache/kafka:4.3.1 with a dedicated tenant-bound replay topic",
+      "digest": "sha256:77e3df9054047a88b520d0cc46e16696d3b22022e1d580aeccd2632df6532837",
+      "license": "Apache-2.0",
+      "owner": "ClickSec replay",
+      "failureBoundary": "external replay pauses with unknown status until stable chunk-key lookup reconciles",
+      "updateTrigger": "Kafka acknowledgement, idempotent-producer, compaction, or lookup behavior changes",
+      "exitPath": "block Plan 08 until another already-admitted destination passes the lost-ack oracle"
+    },
+    {
+      "name": "Apache Hadoop MapReduce maintenance reader",
+      "version": "3.4.3",
+      "artifact": "Maven Central org.apache.hadoop:hadoop-mapreduce-client-core:3.4.3",
+      "digest": "sha256:27a2f2ccca486d9fe4150ec01cd3929ffe582c24d1c3f667f6354f4f23bfef4d",
+      "license": "Apache-2.0; JAR META-INF LICENSE and NOTICE copied into the maintenance image",
+      "owner": "ClickSec lake maintenance read side",
+      "failureBoundary": "bounded Parquet rewrite reads stop before any catalog mutation",
+      "updateTrigger": "Hadoop or Parquet compatibility/security advisory, digest change, or Iceberg read API change",
+      "exitPath": "block LAKE-04 until an exact maintenance reader dependency is re-admitted"
+    }
+  ]
+}

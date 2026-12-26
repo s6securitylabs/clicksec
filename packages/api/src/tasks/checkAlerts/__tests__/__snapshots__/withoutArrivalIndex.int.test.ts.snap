@@ -1,0 +1,179 @@
+// Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
+
+exports[`a rule on a log table without the arrival index asks, waits and writes the same as before 1`] = `
+"{
+  "errors": [],
+  "findings": [
+    {
+      "createdAt": "2035-03-01T10:01:00.000Z",
+      "state": "ALERT",
+      "counts": 1,
+      "lastValues": [
+        {
+          "count": 1,
+          "startTime": "2035-03-01T10:00:00.000Z"
+        }
+      ]
+    },
+    {
+      "createdAt": "2035-03-01T10:02:00.000Z",
+      "state": "ALERT",
+      "counts": 1,
+      "lastValues": [
+        {
+          "count": 1,
+          "startTime": "2035-03-01T10:01:00.000Z"
+        }
+      ]
+    },
+    {
+      "createdAt": "2035-03-01T10:03:00.000Z",
+      "state": "OK",
+      "counts": 0,
+      "lastValues": [
+        {
+          "count": 0,
+          "startTime": "2035-03-01T10:02:00.000Z"
+        }
+      ]
+    }
+  ],
+  "queries": [
+    {
+      "sql": "SELECT count() AS \\"__hdx_value\\",toStartOfInterval(toDateTime(Timestamp), INTERVAL 1 minute) AS \`__hdx_time_bucket\` FROM {HYPERDX_PARAM_1544803905:Identifier}.{HYPERDX_PARAM_129845054:Identifier} WHERE (Timestamp >= fromUnixTimestamp64Milli({HYPERDX_PARAM_365846891:Int64}) AND Timestamp < fromUnixTimestamp64Milli({HYPERDX_PARAM_360305765:Int64}))AND(toStartOfFiveMinutes(Timestamp) >= toStartOfFiveMinutes(fromUnixTimestamp64Milli({HYPERDX_PARAM_365846891:Int64})) AND toStartOfFiveMinutes(Timestamp) <= toStartOfFiveMinutes(fromUnixTimestamp64Milli({HYPERDX_PARAM_360305765:Int64}))) AND (Body LIKE 'failed%') GROUP BY toStartOfInterval(toDateTime(Timestamp), INTERVAL 1 minute) AS \`__hdx_time_bucket\` ORDER BY toStartOfInterval(toDateTime(Timestamp), INTERVAL 1 minute) AS \`__hdx_time_bucket\`",
+      "query_params": {
+        "HYPERDX_PARAM_1544803905": "default",
+        "HYPERDX_PARAM_129845054": "otel_logs",
+        "HYPERDX_PARAM_365846891": 2056356000000,
+        "HYPERDX_PARAM_360305765": 2056356060000
+      }
+    },
+    {
+      "sql": "SELECT Body FROM {HYPERDX_PARAM_1544803905:Identifier}.{HYPERDX_PARAM_129845054:Identifier} WHERE (Timestamp >= fromUnixTimestamp64Milli({HYPERDX_PARAM_365846891:Int64}) AND Timestamp < fromUnixTimestamp64Milli({HYPERDX_PARAM_360305765:Int64})) AND (Body LIKE 'failed%') ORDER BY Timestamp LIMIT {HYPERDX_PARAM_53:Int32} OFFSET {HYPERDX_PARAM_48:Int32}",
+      "query_params": {
+        "HYPERDX_PARAM_1544803905": "default",
+        "HYPERDX_PARAM_129845054": "otel_logs",
+        "HYPERDX_PARAM_365846891": 2056356000000,
+        "HYPERDX_PARAM_360305765": 2056356060000,
+        "HYPERDX_PARAM_53": 5,
+        "HYPERDX_PARAM_48": 0
+      }
+    },
+    {
+      "sql": "SELECT count() AS \\"__hdx_value\\",toStartOfInterval(toDateTime(Timestamp), INTERVAL 1 minute) AS \`__hdx_time_bucket\` FROM {HYPERDX_PARAM_1544803905:Identifier}.{HYPERDX_PARAM_129845054:Identifier} WHERE (Timestamp >= fromUnixTimestamp64Milli({HYPERDX_PARAM_360305765:Int64}) AND Timestamp < fromUnixTimestamp64Milli({HYPERDX_PARAM_335370698:Int64}))AND(toStartOfFiveMinutes(Timestamp) >= toStartOfFiveMinutes(fromUnixTimestamp64Milli({HYPERDX_PARAM_360305765:Int64})) AND toStartOfFiveMinutes(Timestamp) <= toStartOfFiveMinutes(fromUnixTimestamp64Milli({HYPERDX_PARAM_335370698:Int64}))) AND (Body LIKE 'failed%') GROUP BY toStartOfInterval(toDateTime(Timestamp), INTERVAL 1 minute) AS \`__hdx_time_bucket\` ORDER BY toStartOfInterval(toDateTime(Timestamp), INTERVAL 1 minute) AS \`__hdx_time_bucket\`",
+      "query_params": {
+        "HYPERDX_PARAM_1544803905": "default",
+        "HYPERDX_PARAM_129845054": "otel_logs",
+        "HYPERDX_PARAM_360305765": 2056356060000,
+        "HYPERDX_PARAM_335370698": 2056356120000
+      }
+    },
+    {
+      "sql": "SELECT count() AS \\"__hdx_value\\",toStartOfInterval(toDateTime(Timestamp), INTERVAL 1 minute) AS \`__hdx_time_bucket\` FROM {HYPERDX_PARAM_1544803905:Identifier}.{HYPERDX_PARAM_129845054:Identifier} WHERE (Timestamp >= fromUnixTimestamp64Milli({HYPERDX_PARAM_335370698:Int64}) AND Timestamp < fromUnixTimestamp64Milli({HYPERDX_PARAM_329829572:Int64}))AND(toStartOfFiveMinutes(Timestamp) >= toStartOfFiveMinutes(fromUnixTimestamp64Milli({HYPERDX_PARAM_335370698:Int64})) AND toStartOfFiveMinutes(Timestamp) <= toStartOfFiveMinutes(fromUnixTimestamp64Milli({HYPERDX_PARAM_329829572:Int64}))) AND (Body LIKE 'failed%') GROUP BY toStartOfInterval(toDateTime(Timestamp), INTERVAL 1 minute) AS \`__hdx_time_bucket\` ORDER BY toStartOfInterval(toDateTime(Timestamp), INTERVAL 1 minute) AS \`__hdx_time_bucket\`",
+      "query_params": {
+        "HYPERDX_PARAM_1544803905": "default",
+        "HYPERDX_PARAM_129845054": "otel_logs",
+        "HYPERDX_PARAM_335370698": 2056356120000,
+        "HYPERDX_PARAM_329829572": 2056356180000
+      }
+    }
+  ],
+  "messages": [
+    "\\n1 lines found, which meets or exceeds the threshold of 1 lines\\nTime Range (UTC): [Mar 1 10:00:00 AM - Mar 1 10:01:00 AM)\\n\\n\`\`\`\\n\\"failed password\\"\\n\\n\`\`\`",
+    "The alert has been resolved.\\nTime Range (UTC): [Mar 1 10:02:00 AM - Mar 1 10:03:00 AM)\\n"
+  ],
+  "links": [
+    "http://app:8080/search/<id>?from=2056356000000&to=2056356060000&isLive=false",
+    "http://app:8080/search/<id>?from=2056356120000&to=2056356180000&isLive=false"
+  ]
+}"
+`;
+
+exports[`a rule on a log table without the arrival index does not fail when the question about the index fails 1`] = `
+"{
+  "errors": [],
+  "findings": [
+    {
+      "createdAt": "2035-03-01T10:01:00.000Z",
+      "state": "ALERT",
+      "counts": 1,
+      "lastValues": [
+        {
+          "count": 1,
+          "startTime": "2035-03-01T10:00:00.000Z"
+        }
+      ]
+    },
+    {
+      "createdAt": "2035-03-01T10:02:00.000Z",
+      "state": "ALERT",
+      "counts": 1,
+      "lastValues": [
+        {
+          "count": 1,
+          "startTime": "2035-03-01T10:01:00.000Z"
+        }
+      ]
+    },
+    {
+      "createdAt": "2035-03-01T10:03:00.000Z",
+      "state": "OK",
+      "counts": 0,
+      "lastValues": [
+        {
+          "count": 0,
+          "startTime": "2035-03-01T10:02:00.000Z"
+        }
+      ]
+    }
+  ],
+  "queries": [
+    {
+      "sql": "SELECT count() AS \\"__hdx_value\\",toStartOfInterval(toDateTime(Timestamp), INTERVAL 1 minute) AS \`__hdx_time_bucket\` FROM {HYPERDX_PARAM_1544803905:Identifier}.{HYPERDX_PARAM_129845054:Identifier} WHERE (Timestamp >= fromUnixTimestamp64Milli({HYPERDX_PARAM_365846891:Int64}) AND Timestamp < fromUnixTimestamp64Milli({HYPERDX_PARAM_360305765:Int64}))AND(toStartOfFiveMinutes(Timestamp) >= toStartOfFiveMinutes(fromUnixTimestamp64Milli({HYPERDX_PARAM_365846891:Int64})) AND toStartOfFiveMinutes(Timestamp) <= toStartOfFiveMinutes(fromUnixTimestamp64Milli({HYPERDX_PARAM_360305765:Int64}))) AND (Body LIKE 'failed%') GROUP BY toStartOfInterval(toDateTime(Timestamp), INTERVAL 1 minute) AS \`__hdx_time_bucket\` ORDER BY toStartOfInterval(toDateTime(Timestamp), INTERVAL 1 minute) AS \`__hdx_time_bucket\`",
+      "query_params": {
+        "HYPERDX_PARAM_1544803905": "default",
+        "HYPERDX_PARAM_129845054": "otel_logs",
+        "HYPERDX_PARAM_365846891": 2056356000000,
+        "HYPERDX_PARAM_360305765": 2056356060000
+      }
+    },
+    {
+      "sql": "SELECT Body FROM {HYPERDX_PARAM_1544803905:Identifier}.{HYPERDX_PARAM_129845054:Identifier} WHERE (Timestamp >= fromUnixTimestamp64Milli({HYPERDX_PARAM_365846891:Int64}) AND Timestamp < fromUnixTimestamp64Milli({HYPERDX_PARAM_360305765:Int64})) AND (Body LIKE 'failed%') ORDER BY Timestamp LIMIT {HYPERDX_PARAM_53:Int32} OFFSET {HYPERDX_PARAM_48:Int32}",
+      "query_params": {
+        "HYPERDX_PARAM_1544803905": "default",
+        "HYPERDX_PARAM_129845054": "otel_logs",
+        "HYPERDX_PARAM_365846891": 2056356000000,
+        "HYPERDX_PARAM_360305765": 2056356060000,
+        "HYPERDX_PARAM_53": 5,
+        "HYPERDX_PARAM_48": 0
+      }
+    },
+    {
+      "sql": "SELECT count() AS \\"__hdx_value\\",toStartOfInterval(toDateTime(Timestamp), INTERVAL 1 minute) AS \`__hdx_time_bucket\` FROM {HYPERDX_PARAM_1544803905:Identifier}.{HYPERDX_PARAM_129845054:Identifier} WHERE (Timestamp >= fromUnixTimestamp64Milli({HYPERDX_PARAM_360305765:Int64}) AND Timestamp < fromUnixTimestamp64Milli({HYPERDX_PARAM_335370698:Int64}))AND(toStartOfFiveMinutes(Timestamp) >= toStartOfFiveMinutes(fromUnixTimestamp64Milli({HYPERDX_PARAM_360305765:Int64})) AND toStartOfFiveMinutes(Timestamp) <= toStartOfFiveMinutes(fromUnixTimestamp64Milli({HYPERDX_PARAM_335370698:Int64}))) AND (Body LIKE 'failed%') GROUP BY toStartOfInterval(toDateTime(Timestamp), INTERVAL 1 minute) AS \`__hdx_time_bucket\` ORDER BY toStartOfInterval(toDateTime(Timestamp), INTERVAL 1 minute) AS \`__hdx_time_bucket\`",
+      "query_params": {
+        "HYPERDX_PARAM_1544803905": "default",
+        "HYPERDX_PARAM_129845054": "otel_logs",
+        "HYPERDX_PARAM_360305765": 2056356060000,
+        "HYPERDX_PARAM_335370698": 2056356120000
+      }
+    },
+    {
+      "sql": "SELECT count() AS \\"__hdx_value\\",toStartOfInterval(toDateTime(Timestamp), INTERVAL 1 minute) AS \`__hdx_time_bucket\` FROM {HYPERDX_PARAM_1544803905:Identifier}.{HYPERDX_PARAM_129845054:Identifier} WHERE (Timestamp >= fromUnixTimestamp64Milli({HYPERDX_PARAM_335370698:Int64}) AND Timestamp < fromUnixTimestamp64Milli({HYPERDX_PARAM_329829572:Int64}))AND(toStartOfFiveMinutes(Timestamp) >= toStartOfFiveMinutes(fromUnixTimestamp64Milli({HYPERDX_PARAM_335370698:Int64})) AND toStartOfFiveMinutes(Timestamp) <= toStartOfFiveMinutes(fromUnixTimestamp64Milli({HYPERDX_PARAM_329829572:Int64}))) AND (Body LIKE 'failed%') GROUP BY toStartOfInterval(toDateTime(Timestamp), INTERVAL 1 minute) AS \`__hdx_time_bucket\` ORDER BY toStartOfInterval(toDateTime(Timestamp), INTERVAL 1 minute) AS \`__hdx_time_bucket\`",
+      "query_params": {
+        "HYPERDX_PARAM_1544803905": "default",
+        "HYPERDX_PARAM_129845054": "otel_logs",
+        "HYPERDX_PARAM_335370698": 2056356120000,
+        "HYPERDX_PARAM_329829572": 2056356180000
+      }
+    }
+  ],
+  "messages": [
+    "\\n1 lines found, which meets or exceeds the threshold of 1 lines\\nTime Range (UTC): [Mar 1 10:00:00 AM - Mar 1 10:01:00 AM)\\n\\n\`\`\`\\n\\"failed password\\"\\n\\n\`\`\`",
+    "The alert has been resolved.\\nTime Range (UTC): [Mar 1 10:02:00 AM - Mar 1 10:03:00 AM)\\n"
+  ],
+  "links": [
+    "http://app:8080/search/<id>?from=2056356000000&to=2056356060000&isLive=false",
+    "http://app:8080/search/<id>?from=2056356120000&to=2056356180000&isLive=false"
+  ]
+}"
+`;

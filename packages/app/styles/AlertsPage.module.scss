@@ -1,0 +1,41 @@
+.historyCardWrapper {
+  display: flex;
+  flex-direction: row;
+
+  &:hover {
+    .historyCard {
+      opacity: 0.3;
+    }
+  }
+}
+
+.historyCard {
+  width: 4px;
+  height: 16px;
+  background-color: var(--color-bg-muted);
+  border-radius: 2px;
+  margin: 0 1px;
+  cursor: default;
+  transition: opacity 0.1s ease-in;
+
+  &:hover {
+    transition: none;
+    opacity: 1 !important;
+  }
+
+  &.ok {
+    background-color: var(--color-bg-success);
+  }
+
+  &.alarm {
+    background-color: var(--color-bg-danger);
+  }
+
+  &.pending {
+    background-color: var(--color-bg-warning);
+  }
+
+  &.clickable {
+    cursor: pointer;
+  }
+}

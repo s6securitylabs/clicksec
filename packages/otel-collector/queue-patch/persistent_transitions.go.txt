@@ -1,0 +1,148 @@
+// Copyright The OpenTelemetry Authors
+// SPDX-License-Identifier: Apache-2.0
+// Modified by S6 Studios for ClickSec.
+
+package queue
+
+import (
+	"context"
+	"fmt"
+	"time"
+
+	"go.uber.org/zap"
+	"google.golang.org/protobuf/proto"
+
+	"go.opentelemetry.io/collector/exporter/exporterhelper/internal/experr"
+	"go.opentelemetry.io/collector/exporter/exporterhelper/internal/request"
+	"go.opentelemetry.io/collector/extension/xextension/storage"
+)
+
+func (pq *persistentQueue[T]) Offer(ctx context.Context, req T) error {
+	pq.mu.Lock()
+	defer pq.mu.Unlock()
+	return pq.offerPersistent(ctx, req)
+}
+
+func (pq *persistentQueue[T]) Read(ctx context.Context) (context.Context, T, Done, bool) {
+	pq.mu.Lock()
+	defer pq.mu.Unlock()
+	for {
+		if pq.stopped || ctx.Err() != nil {
+			var req T
+			return context.Background(), req, nil, false
+		}
+		if pq.metadata.ReadIndex != pq.metadata.WriteIndex {
+			index, req, reqCtx, serializedSize, err := pq.getNextItem(ctx)
+			if err != nil {
+				pq.logger.Error("Failed to dispatch persistent queue request; retaining it for retry", zap.Error(err))
+				// Do not spin on an unavailable disk or consume later records past a
+				// missing/corrupt obligation. Release mu while waiting, retry at a bounded
+				// rate, and wake promptly on shutdown or cancellation.
+				retryCtx, cancel := context.WithTimeout(ctx, 100*time.Millisecond)
+				_ = pq.retryDispatch.Wait(retryCtx)
+				cancel()
+				continue
+			}
+			bytesSize := pq.bytesSizer.Sizeof(req)
+			if pq.sizerType == request.SizerTypeBytes {
+				bytesSize = serializedSize
+			}
+			done := indexDonePool.Get().(*indexDone)
+			done.reset(index, pq.itemsSizer.Sizeof(req), bytesSize, pq)
+			return reqCtx, req, done, true
+		}
+		pq.hasMoreElements.Wait()
+	}
+}
+
+// getNextItem validates immutable raw bytes before committing the dispatch
+// marker. Before that commit the request remains queued; after it, both raw
+// bytes and a durable replay marker remain until successful completion.
+// Callers hold mu. Any read/decode/commit failure leaves metadata untouched.
+func (pq *persistentQueue[T]) getNextItem(ctx context.Context) (uint64, T, context.Context, int64, error) {
+	index := pq.metadata.ReadIndex
+	var zero T
+	raw, err := pq.client.Get(ctx, getItemKey(index))
+	if err != nil {
+		return 0, zero, context.Background(), 0, err
+	}
+	if raw == nil {
+		return 0, zero, context.Background(), 0, errValueNotSet
+	}
+	reqCtx, req, err := pq.encoding.Unmarshal(raw)
+	if err != nil {
+		return 0, zero, context.Background(), 0, err
+	}
+	next := proto.Clone(&pq.metadata).(*PersistentMetadata)
+	next.ReadIndex++
+	next.CurrentlyDispatchedItems = append(next.CurrentlyDispatchedItems, index)
+	metadataBytes, err := proto.Marshal(next)
+	if err == nil {
+		err = pq.client.Batch(ctx, storage.SetOperation(metadataKey, metadataBytes))
+	}
+	if err != nil {
+		return 0, zero, context.Background(), 0, err
+	}
+	proto.Reset(&pq.metadata)
+	proto.Merge(&pq.metadata, next)
+	pq.refClient++
+	return index, req, reqCtx, int64(len(raw)), nil
+}
+
+func (pq *persistentQueue[T]) onDone(index uint64, itemsSize, bytesSize int64, consumeErr error) {
+	pq.mu.Lock()
+	defer func() {
+		if err := pq.unrefClient(context.Background()); err != nil {
+			pq.logger.Error("Error closing the storage client", zap.Error(err))
+		}
+		pq.mu.Unlock()
+	}()
+	if experr.IsShutdownErr(consumeErr) {
+		return
+	}
+	if err := pq.finishItem(context.Background(), index, itemsSize, bytesSize); err != nil {
+		// The consumer is finished, but the durable replay obligation is not. Keep
+		// its reservation and raw request; restart may replay an already sent item.
+		pq.logger.Error("Failed completing persistent queue request; retaining replay obligation and capacity reservation", zap.Error(err))
+		return
+	}
+	pq.hasMoreSpace.Signal()
+}
+
+func (pq *persistentQueue[T]) itemDispatchingFinish(ctx context.Context, index uint64) error {
+	return pq.finishItem(ctx, index, 0, 0)
+}
+
+func (pq *persistentQueue[T]) finishItem(ctx context.Context, index uint64, itemsSize, bytesSize int64) error {
+	next := proto.Clone(&pq.metadata).(*PersistentMetadata)
+	found := false
+	for i, dispatched := range next.CurrentlyDispatchedItems {
+		if dispatched == index {
+			last := len(next.CurrentlyDispatchedItems) - 1
+			next.CurrentlyDispatchedItems[i] = next.CurrentlyDispatchedItems[last]
+			next.CurrentlyDispatchedItems = next.CurrentlyDispatchedItems[:last]
+			found = true
+			break
+		}
+	}
+	if !found {
+		return fmt.Errorf("finish undispatched persistent queue index %d: %w", index, errInvalidValue)
+	}
+	next.ItemsSize = max(int64(0), next.ItemsSize-itemsSize)
+	next.BytesSize = max(int64(0), next.BytesSize-bytesSize)
+	if next.ReadIndex == next.WriteIndex && len(next.CurrentlyDispatchedItems) == 0 {
+		next.ItemsSize, next.BytesSize = 0, 0
+	}
+	metadataBytes, err := proto.Marshal(next)
+	if err != nil {
+		return err
+	}
+	// Never fall back to separate delete/metadata transactions: a failed delete
+	// must not release capacity, and a failed metadata write must not erase raw.
+	if err := pq.client.Batch(ctx, storage.SetOperation(metadataKey, metadataBytes), storage.DeleteOperation(getItemKey(index))); err != nil {
+		return err
+	}
+	proto.Reset(&pq.metadata)
+	proto.Merge(&pq.metadata, next)
+	return nil
+}

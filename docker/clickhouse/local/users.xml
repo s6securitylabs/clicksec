@@ -1,0 +1,62 @@
+<?xml version="1.0"?>
+<clickhouse>
+    <profiles>
+        <default>
+            <max_memory_usage>10000000000</max_memory_usage>
+            <use_uncompressed_cache>0</use_uncompressed_cache>
+            <load_balancing>in_order</load_balancing>
+            <log_queries>1</log_queries>
+            <!-- Keep failure/query history and sampled stacks, without tracing every
+                 processor in every routine ingestion and alert query. -->
+            <log_processors_profiles>0</log_processors_profiles>
+            <query_profiler_cpu_time_period_ns>10000000000</query_profiler_cpu_time_period_ns>
+            <query_profiler_real_time_period_ns>10000000000</query_profiler_real_time_period_ns>
+            <allow_experimental_time_series_table>1</allow_experimental_time_series_table>
+            <!-- Workaround ClickHouse 26.5 bug #122687 (fixed by #122756 in 26.8.28.17+/26.9.20.18+/26.10+):
+                 Map subcolumn filters (e.g. ResourceAttributes[host.name]) fail with CANNOT_READ_ALL_DATA while an
+                 empty Wide part left by a TTL drop is active. Remove after upgrading ClickHouse to a fixed release. -->
+            <query_plan_optimize_prewhere>0</query_plan_optimize_prewhere>
+            <!-- A query may ask for less, but not for more or for no limit. The API
+                 has the same limit: CLICKSEC_QUERY_MAX_MEMORY_GB. -->
+            <constraints>
+                <max_memory_usage>
+                    <min>1</min>
+                    <max>10000000000</max>
+                </max_memory_usage>
+                <max_untracked_memory>
+                    <max>4194304</max>
+                </max_untracked_memory>
+            </constraints>
+        </default>
+    </profiles>
+
+    <users>
+        <default>
+            <!-- Empty when the variable is not set. -->
+            <password from_env="CLICKHOUSE_PASSWORD"/>
+            <profile>default</profile>
+            <networks>
+                <ip>::/0</ip>
+            </networks>
+            <quota>default</quota>
+            <!-- Its own databases, but no other servers, files or web addresses.
+                 ClickHouse keeps SOURCES, FILE, URL, REMOTE and the like apart. -->
+            <grants>
+                <query>GRANT SHOW, SELECT, INSERT, ALTER, CREATE DATABASE, CREATE TABLE, CREATE VIEW, CREATE TEMPORARY TABLE, DROP DATABASE, DROP TABLE, DROP VIEW, UNDROP TABLE, TRUNCATE, OPTIMIZE, KILL QUERY, dictGet, SYSTEM MERGES, SYSTEM FLUSH LOGS ON *.*</query>
+            </grants>
+        </default>
+    </users>
+
+    <quotas>
+        <default>
+            <interval>
+                <duration>3600</duration>
+                <queries>0</queries>
+                <errors>0</errors>
+                <result_rows>0</result_rows>
+                <read_rows>0</read_rows>
+                <execution_time>0</execution_time>
+            </interval>
+        </default>
+    </quotas>
+</clickhouse>

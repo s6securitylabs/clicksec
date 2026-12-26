@@ -1,0 +1,375 @@
+/* The investigation page. */
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 1600px;
+  padding: var(--mantine-spacing-sm);
+  container: case-page / inline-size;
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 292px;
+  gap: 16px;
+  align-items: start;
+}
+
+.main,
+.side,
+.section {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.main {
+  gap: 20px;
+}
+
+.side {
+  gap: 12px;
+}
+
+.section {
+  gap: 8px;
+}
+
+.sectionHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-height: 32px;
+
+  > button {
+    margin-left: auto;
+  }
+}
+
+.sectionTitle,
+.cardTitle {
+  margin: 0;
+  font-size: var(--mantine-font-size-sm);
+  font-weight: 600;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.showAll {
+  align-self: flex-start;
+}
+
+/* Header */
+.trail {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  color: var(--color-text-muted);
+  font-size: var(--mantine-font-size-sm);
+  font-weight: 400;
+
+  a {
+    color: inherit;
+    text-decoration: none;
+
+    &:hover {
+      color: var(--color-text);
+      text-decoration: underline;
+    }
+  }
+}
+
+/* A name can be long. It wraps, and the header grows with it. */
+.title {
+  min-width: 0;
+  margin: 0;
+  padding-block: 10px;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.statusButton {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  min-height: 24px;
+  border-radius: 99px;
+}
+
+/* Cards */
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 14px 16px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-bg-surface);
+  font-size: var(--mantine-font-size-sm);
+
+  p {
+    margin: 0;
+  }
+}
+
+.cardHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.sub {
+  color: var(--color-text-muted);
+  font-size: var(--mantine-font-size-xs);
+}
+
+.unknown {
+  color: var(--color-text-unknown);
+}
+
+.finding {
+  display: grid;
+  grid-template-columns: minmax(150px, auto) minmax(0, 1fr);
+  gap: 12px 40px;
+  width: 100%;
+}
+
+.measured {
+  max-width: 220px;
+}
+
+.value {
+  font-size: 40px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+
+  &.unknown {
+    font-size: 24px;
+    letter-spacing: -0.01em;
+  }
+}
+
+.facts {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+  margin: 0;
+  font-size: var(--mantine-font-size-sm);
+
+  > div {
+    display: grid;
+    grid-template-columns: 110px minmax(0, 1fr);
+    gap: 0 12px;
+  }
+
+  dt {
+    color: var(--color-text-muted);
+    font-weight: 400;
+  }
+
+  dd {
+    min-width: 0;
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  code {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+}
+
+.side .facts > div {
+  grid-template-columns: 64px minmax(0, 1fr);
+}
+
+.plainList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.summary,
+.note {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 2px 8px;
+  border: 1px solid var(--color-border-emphasis);
+  border-radius: 6px;
+  color: var(--color-text);
+  font-family: var(--mantine-font-family-monospace);
+  font-size: var(--mantine-font-size-xs);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+a.chip:hover {
+  background: var(--color-bg-hover);
+  text-decoration: underline;
+}
+
+/* Evidence */
+.partial {
+  display: flex;
+  gap: 8px;
+  padding: 8px 16px;
+  border-radius: 8px;
+  background: var(--color-bg-unknown-subtle);
+  color: var(--color-text-unknown);
+  font-size: var(--mantine-font-size-sm);
+
+  svg {
+    flex: none;
+    margin-top: 2px;
+  }
+}
+
+.main .evidence {
+  align-items: start;
+  padding-block: 9px;
+}
+
+.time {
+  font-family: var(--mantine-font-family-monospace);
+  line-height: 22px;
+}
+
+.message {
+  display: -webkit-box;
+  overflow: hidden;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 12px;
+  color: var(--color-text-muted);
+  font-size: var(--mantine-font-size-xs);
+}
+
+.disclosure {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 24px;
+  color: var(--color-text-primary);
+  font-size: var(--mantine-font-size-xs);
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+.panel {
+  width: 100%;
+  margin-block: 4px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--color-bg-muted);
+}
+
+.event {
+  background: var(--color-bg-surface);
+  font-size: var(--mantine-font-size-xs);
+}
+
+/* What a window or a button is about, shortened. */
+.about {
+  display: block;
+  margin-top: 4px;
+  color: var(--color-text);
+  font-size: var(--mantine-font-size-sm);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+/* The side comes after the evidence when there is no room beside it. */
+@container case-page (max-width: 900px) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (width <= 700px) {
+  .header button:not(.statusButton),
+  .header a[href*='export'],
+  .sectionHead > button,
+  .showAll {
+    height: 44px;
+  }
+
+  /* As wide as their text needs, or a long one is cut off. They stand at the
+     lower edge of the header, which has no space there of its own. */
+  .header button:not(.statusButton),
+  .header a[href*='export'] {
+    flex: 1 0 auto;
+    margin-bottom: 8px;
+  }
+
+  .trail a,
+  .statusButton,
+  .disclosure {
+    min-height: 44px;
+  }
+
+  .trail a {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .chip {
+    min-height: 36px;
+  }
+
+  .finding {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .measured {
+    max-width: none;
+  }
+
+  .facts > div {
+    grid-template-columns: 96px minmax(0, 1fr);
+  }
+
+  .remove {
+    width: 44px;
+    height: 44px;
+    margin-block: -4px;
+  }
+
+  .panel .facts > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

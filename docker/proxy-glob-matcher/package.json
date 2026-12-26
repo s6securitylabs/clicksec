@@ -1,0 +1,11 @@
+{
+  "name": "@clicksec/proxy-glob-matcher",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Bounded pathname matcher for http-proxy-middleware's micromatch call contract",
+  "license": "AGPL-3.0-only",
+  "main": "index.cjs",
+  "dependencies": {
+    "picomatch": "4.0.7"
+  }
+}

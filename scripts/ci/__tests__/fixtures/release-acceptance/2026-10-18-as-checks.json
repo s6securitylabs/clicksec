@@ -1,0 +1,22 @@
+{
+  "release": "ead7d67495fceb018a7ef65a13e80764de151cff",
+  "accepted": true,
+  "checks": [
+    { "name": "installed-version", "result": "passed" },
+    { "name": "api-health", "result": "passed" },
+    {
+      "name": "record-intake",
+      "result": "passed",
+      "note": "New and historical records were found through the API"
+    },
+    {
+      "name": "password-sign-in",
+      "result": "not-run",
+      "note": "Only the sign-in page was opened"
+    },
+    { "name": "search-old-records", "result": "not-run" },
+    { "name": "search-new-records", "result": "not-run" },
+    { "name": "open-event", "result": "not-run" },
+    { "name": "scheduled-detection-to-case", "result": "not-run" }
+  ]
+}

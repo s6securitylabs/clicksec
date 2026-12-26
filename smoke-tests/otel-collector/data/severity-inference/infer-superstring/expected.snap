@@ -1,0 +1,8 @@
+"warn",13,"WARNING: disk space running low"
+"fatal",21,"CRITICAL: database connection pool exhausted"
+"fatal",21,"EMERGENCY: system failure imminent"
+"info",9,"ALERTING system engaged"
+"info",9,"ERRORS detected in application"
+"info",9,"NOTICED unusual activity in request handler"
+"info",9,"DEBUGGING enabled for module"
+"info",9,"TRACED request path through gateway"

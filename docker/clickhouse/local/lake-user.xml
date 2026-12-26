@@ -1,0 +1,23 @@
+<?xml version="1.0"?>
+<!-- For the lake reader and the restore from the archive only, which also read
+     the object storage. No query of a person runs as this user. While
+     CLICKSEC_LAKE_CLICKHOUSE_PASSWORD is empty, no address may sign in. -->
+<clickhouse>
+    <users>
+        <lake>
+            <password from_env="CLICKSEC_LAKE_CLICKHOUSE_PASSWORD"/>
+            <profile>default</profile>
+            <networks>
+                <ip from_env="CLICKSEC_LAKE_ALLOWED_FROM"/>
+            </networks>
+            <quota>default</quota>
+            <!-- config.xml has to switch on limits by address. Without that,
+                 ClickHouse gives these rights for every address. -->
+            <grants>
+                <query>GRANT SHOW, SELECT, INSERT, CREATE TEMPORARY TABLE ON *.*</query>
+                <query>GRANT READ ON S3('http://rustfs:9000/.*')</query>
+                <query>GRANT READ ON URL('http://rustfs:9000/.*')</query>
+            </grants>
+        </lake>
+    </users>
+</clickhouse>

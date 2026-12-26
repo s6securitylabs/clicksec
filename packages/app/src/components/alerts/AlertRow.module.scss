@@ -1,0 +1,194 @@
+.name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  font-weight: 600;
+
+  a {
+    overflow-wrap: anywhere;
+    color: var(--color-text);
+    text-decoration: none;
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+}
+
+.quietRow .name {
+  font-weight: 500;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 20px;
+  padding: 0 8px;
+  border: 1px solid var(--color-border-emphasis);
+  border-radius: 99px;
+  color: var(--color-text);
+  font-size: var(--mantine-font-size-xs);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+
+  /* Every item brings its own dot. The one at the start of a line falls
+     outside the visible part. */
+  margin-left: -13px;
+  clip-path: inset(0 0 0 13px);
+  color: var(--color-text-muted);
+  font-size: var(--mantine-font-size-xs);
+
+  svg {
+    width: 14px;
+    height: 14px;
+    vertical-align: -3px;
+  }
+
+  a {
+    color: inherit;
+    overflow-wrap: anywhere;
+    text-decoration: underline;
+    text-decoration-color: var(--color-border-emphasis);
+    text-underline-offset: 2px;
+
+    &:hover {
+      color: var(--color-text);
+    }
+  }
+
+  > * {
+    position: relative;
+    margin-left: 13px;
+  }
+
+  > *::before {
+    content: '·';
+    position: absolute;
+    left: -8px;
+  }
+}
+
+.tag {
+  color: var(--color-text);
+}
+
+/* The same as "Nobody" on Detections. */
+.warning {
+  color: var(--color-text-warning);
+  font-weight: 500;
+}
+
+.note {
+  font-size: var(--mantine-font-size-xs);
+}
+
+.noteToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 24px;
+  color: var(--color-text-muted);
+  font-size: inherit;
+
+  &:hover {
+    color: var(--color-text);
+  }
+}
+
+.value {
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+
+.quietRow .value,
+.muted .value {
+  color: var(--color-text);
+  font-size: var(--mantine-font-size-sm);
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+.danger {
+  color: var(--color-text-danger);
+}
+
+.unknown {
+  color: var(--color-text-unknown);
+}
+
+.muted .name {
+  font-weight: 500;
+}
+
+.sub {
+  color: var(--color-text-muted);
+  font-size: var(--mantine-font-size-xs);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+@container list-table (max-width: 980px) {
+  /* The value goes to the right of the name, where it is quick to find. */
+  .state {
+    grid-area: 1 / 1;
+  }
+
+  .alert {
+    grid-area: 2 / 1;
+  }
+
+  .now {
+    grid-area: 1 / 2 / 3 / 3;
+    align-self: start;
+    max-width: 150px;
+    text-align: right;
+  }
+
+  .actions {
+    justify-content: flex-start;
+  }
+}
+
+/* Fingers need more room than a mouse pointer. */
+@media (width <= 700px) {
+  .name a,
+  .meta a,
+  .noteToggle {
+    display: inline-flex;
+    align-items: center;
+    min-height: 32px;
+  }
+
+  .noteToggle {
+    min-height: 44px;
+  }
+
+  .actions {
+    gap: 8px;
+
+    > button {
+      flex: 1 1 auto;
+      width: auto;
+      min-width: 44px;
+      height: 44px;
+      font-size: var(--mantine-font-size-sm);
+    }
+  }
+}

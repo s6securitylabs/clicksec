@@ -1,0 +1,19 @@
+receivers:
+  otlp/proof:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+
+exporters:
+  debug/proof:
+    verbosity: detailed
+  nop/proof:
+
+service:
+  pipelines:
+    logs/proof:
+      receivers: [otlp/proof]
+      exporters: [debug/proof]
+    metrics/proof:
+      receivers: [otlp/proof]
+      exporters: [nop/proof]

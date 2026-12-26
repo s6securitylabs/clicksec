@@ -1,0 +1,72 @@
+extensions:
+  file_storage:
+    directory: /var/lib/otelcol
+    create_directory: true
+
+receivers:
+  journald/linux:
+    directory: /hostfs/journal
+    journalctl_path: /usr/bin/journalctl
+    units: ${env:CLICKSEC_JOURNAL_UNITS_CONFIG}
+    start_at: end
+    priority: info
+    all: true
+    convert_message_bytes: true
+    storage: file_storage
+
+  host_metrics/linux:
+    collection_interval: 30s
+    root_path: /hostfs
+    scrapers:
+      cpu:
+      disk:
+      filesystem:
+      load:
+      memory:
+      network:
+      paging:
+      processes:
+
+processors:
+  batch:
+    send_batch_size: 2048
+    timeout: 5s
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 384
+  resource_detection/linux:
+    detectors: [env, system]
+    override: false
+    timeout: 2s
+    system:
+      hostname_sources: [os]
+
+exporters:
+  otlp_http/clicksec:
+    endpoint: ${env:CLICKSEC_OTLP_ENDPOINT}
+    headers:
+      authorization: ${env:CLICKSEC_INGESTION_TOKEN}
+    retry_on_failure:
+      enabled: true
+      initial_interval: 5s
+      max_elapsed_time: 0s
+      max_interval: 30s
+    sending_queue:
+      enabled: true
+      queue_size: 10000
+      storage: file_storage
+
+service:
+  extensions: [file_storage]
+  pipelines:
+    logs/linux:
+      receivers: [journald/linux]
+      processors: [memory_limiter, resource_detection/linux, batch]
+      exporters: [otlp_http/clicksec]
+    metrics/linux:
+      receivers: [host_metrics/linux]
+      processors: [memory_limiter, resource_detection/linux, batch]
+      exporters: [otlp_http/clicksec]
+  telemetry:
+    logs:
+      level: info

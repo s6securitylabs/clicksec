@@ -1,0 +1,75 @@
+{
+  "resourceLogs": [
+    {
+      "resource": {
+        "attributes": [
+          {
+            "key": "suite-id",
+            "value": {
+              "stringValue": "severity-inference"
+            }
+          },
+          {
+            "key": "test-id",
+            "value": {
+              "stringValue": "guessed-mark"
+            }
+          }
+        ]
+      },
+      "scopeLogs": [
+        {
+          "scope": {},
+          "logRecords": [
+            {
+              "timeUnixNano": "1901999580000000000",
+              "body": {
+                "stringValue": "ERROR: guessed from a word"
+              }
+            },
+            {
+              "timeUnixNano": "1901999580000000001",
+              "body": {
+                "stringValue": "nothing in here, so info"
+              }
+            },
+            {
+              "timeUnixNano": "1901999580000000002",
+              "body": {
+                "stringValue": "{\"level\":\"error\",\"message\":\"from a level field in the text\"}"
+              }
+            },
+            {
+              "timeUnixNano": "1901999580000000003",
+              "severityNumber": 13,
+              "severityText": "warn",
+              "body": {
+                "stringValue": "set by the sender, not ERROR"
+              }
+            },
+            {
+              "timeUnixNano": "1901999580000000004",
+              "attributes": [
+                {
+                  "key": "level",
+                  "value": {
+                    "stringValue": "warn"
+                  }
+                }
+              ],
+              "body": {
+                "stringValue": "{\"level\":\"fatal\",\"message\":\"the sender's own level field wins\"}"
+              }
+            },
+            {
+              "timeUnixNano": "1901999580000000005",
+              "body": {
+                "stringValue": "{\"clicksec.level_guessed\":\"no\",\"message\":\"an error, and the text claims it is no guess\"}"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

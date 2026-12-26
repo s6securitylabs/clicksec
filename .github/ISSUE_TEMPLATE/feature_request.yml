@@ -1,0 +1,49 @@
+name: Feature request
+description: Describe a ClickSec use case and the behavior you need.
+title: '[Feature]: '
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use synthetic examples. Do not publish vulnerabilities, credentials, private hosts, or real telemetry.
+        Follow SECURITY.md for security concerns.
+  - type: input
+    id: version
+    attributes:
+      label: Version or source revision
+      description: Include the exact commit and image identity when known.
+    validations:
+      required: true
+  - type: textarea
+    id: deployment
+    attributes:
+      label: Deployment
+      description:
+        Describe the profile and relevant environment without secrets.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior and use case
+      description: Describe the outcome you need and who would use it.
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior and current workaround
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed change
+      description: Explain a possible solution or alternatives, if you have one.
+  - type: textarea
+    id: logs
+    attributes:
+      label: Redacted supporting logs or examples
+      description:
+        Use synthetic data and remove credentials, private hosts, and real
+        telemetry; state if not applicable.

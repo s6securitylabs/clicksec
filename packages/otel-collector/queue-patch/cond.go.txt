@@ -1,0 +1,75 @@
+// Copyright The OpenTelemetry Authors
+// SPDX-License-Identifier: Apache-2.0
+// Modified by S6 Studios for ClickSec.
+
+package queue
+
+import (
+	"container/list"
+	"context"
+	"sync"
+)
+
+// cond is equivalent to sync.Cond with context-aware cancellation. Callers hold
+// L for Wait, Signal and Broadcast. Each waiter owns a notification channel:
+// closing it never blocks while a canceled waiter is awaiting L.
+type cond struct {
+	L       sync.Locker
+	waiters list.List
+	waiting int64
+}
+
+type condWaiter struct {
+	ready   chan struct{}
+	element *list.Element // nil after notification or cancellation removal
+}
+
+func newCond(l sync.Locker) *cond { return &cond{L: l} }
+
+func (c *cond) Signal() {
+	first := c.waiters.Front()
+	if first == nil {
+		return
+	}
+	waiter := first.Value.(*condWaiter)
+	c.waiters.Remove(first)
+	waiter.element = nil
+	c.waiting--
+	close(waiter.ready)
+}
+
+func (c *cond) Broadcast() {
+	for c.waiters.Len() != 0 {
+		c.Signal()
+	}
+}
+
+func (c *cond) Wait(ctx context.Context) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	waiter := &condWaiter{ready: make(chan struct{})}
+	waiter.element = c.waiters.PushBack(waiter)
+	c.waiting++
+	c.L.Unlock()
+	select {
+	case <-ctx.Done():
+	case <-waiter.ready:
+	}
+	c.L.Lock()
+	notified := waiter.element == nil
+	if !notified {
+		c.waiters.Remove(waiter.element)
+		waiter.element = nil
+		c.waiting--
+	}
+	if err := ctx.Err(); err != nil {
+		// A canceled waiter may have consumed the one Signal before reacquiring L.
+		// Relay that notification so another live waiter can check the predicate.
+		if notified {
+			c.Signal()
+		}
+		return err
+	}
+	return nil
+}
