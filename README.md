@@ -4,6 +4,7 @@
 <p align="center">
   <a href="docs/getting-started.md">Set up</a> ·
   <a href="docs/demo.md">Try it</a> ·
+  <a href="#roadmap">Roadmap</a> ·
   <a href="docs/known-limitations.md">Known limits</a> ·
   <a href="#report-a-problem">Report a problem</a>
 </p>
@@ -18,6 +19,11 @@
 ClickSec collects logs, stores them in ClickHouse, and lets you search them, put
 them on dashboards and get an alert when something happens. You run all of it
 yourself. It is built on [HyperDX](https://github.com/hyperdxio/hyperdx).
+
+**Where we are going:** an AI-native SIEM and log pipeline that is free, open
+source and yours to run. Good security tools should not depend on how much log
+data you can afford to keep. The [roadmap](#roadmap) shows what works today and
+what comes next.
 
 **For whom:** people who look after servers or security, who want to try an open
 alternative to Splunk, and who are at home with Docker and a terminal. It cannot
@@ -52,6 +58,26 @@ flowchart LR
   UI[ClickSec: search, dashboards, alerts] --> CH
   UI --> Mongo[MongoDB: accounts and settings]
 ```
+
+## Roadmap
+
+We want one open platform that collects, shapes, searches and investigates
+security data, without a price per gigabyte. This is the plan, in order. It can
+change, and we give no dates.
+
+| Stage                         | What it brings                                                                                                                                                                               |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **0.5 Foundation** (preview)  | Log search, dashboards, alert rules, webhook and email messages, investigations, and central management of Collectors                                                                        |
+| **0.6 Security data** (now)   | Common fields for users, addresses and outcomes, reading ordinary device logs, longer storage for important logs, PostgreSQL in place of MongoDB, and a benchmark against other open tools |
+| **0.7 Detect and respond**    | Sigma rules, a starter detection library, correlation across sources, MITRE ATT&CK mapping, and cases that group related alerts                                                              |
+| **0.8 Sources and pipelines** | The first 20 connectors, routing, lookups and transforms, agents for Linux and Windows, and archived logs that you can search and replay                                                     |
+| **0.9 AI analyst**            | Investigation chat, a triage agent with measured accuracy, and help with hunting and tuning. Use the model you choose, including one on your own hardware                                    |
+| **1.0 Ready for production**  | One-command install, safe upgrades, an independent security review, help with moving from Splunk, and benchmarks that you can repeat                                                         |
+
+**Only the 0.5 stage is in this preview.** Everything after it is planned or
+being built. Want something sooner, or want to help?
+[Open an issue](https://github.com/s6securitylabs/clicksec/issues) or read
+[Contributing](CONTRIBUTING.md).
 
 ## Report a problem
 
